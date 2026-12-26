@@ -9,7 +9,10 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "6.0.0",
+    "@fontsource-variable/commissioner": "6.0.0",
     "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource-variable/source-code-pro": "6.0.0",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -18,6 +21,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.18",
     "@vitejs/plugin-react": "^5.1.2",
+    "playwright-core": "1.66.1",
     "tailwindcss": "^4.1.18",
     "vite": "^7.3.0"
   }

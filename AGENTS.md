@@ -102,6 +102,12 @@ reports, even for one case.
 - Use temporary databases for tests. Exclude the local database and SQLite
   side files from version control. The development URL is `http://127.0.0.1:8001/docs`.
 
+- Preserve sessionless MFA evidence as `evidence.unlinked_mfa_ids` without
+  assigning points. In saved reports distinguish `evidence_source` values
+  `stream`, `case` and legacy `unknown`. Only verified stream lookups may
+  clear pending alerts or use matching directory details. Keep audit pages
+  stable using the first page's highest ID as `through_id`.
+
 ## Optional analyst brief
 
 - Only `POST /investigate` calls `backend/services/analyst.py` after scoring.
@@ -125,6 +131,8 @@ proxy on `127.0.0.1:5173` for local FastAPI requests. Keep simulation mode
 visible. Use backend previews and report evidence for risk and findings.
 Keep dashboard reads separate from the explicit Investigate action. Run
 `npm --prefix frontend test` and `npm --prefix frontend run build` after UI changes.
+Then run `.\.venv\Scripts\python.exe -m backend.tests.browser_check` with
+Chrome installed. This uses temporary localhost servers and a separate SQLite file.
 
 Use Python 3.11 or newer. Follow the README to install `backend/requirements.txt`
 in `.venv`. Keep Pydantic validation in `backend/models/schemas.py`, FastAPI

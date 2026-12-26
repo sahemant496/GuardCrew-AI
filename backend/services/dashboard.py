@@ -12,7 +12,7 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
     """Join stored investigation counts and read-only previews without creating reports."""
     events = json.loads(EVENTS.read_text(encoding="utf-8"))
     by_id = {event["id"]: event for event in events}
-    counts = store.investigation_counts()
+    completed, reviewed = store.investigation_counts()
     alerts = []
     for alert in list_alerts(events):
         login = by_id[alert.alert_id]
@@ -26,10 +26,10 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
             risk_level=preview.risk_level,
             score=preview.score,
             rules=[item.rule for item in preview.findings],
-            investigated=(alert.alert_id, alert.user, alert.time) in counts,
+            investigated=(alert.alert_id, alert.user) in reviewed,
         ))
     activity = [
         LoginActivity.model_validate(event) for event in events
         if event["type"] in ("login_success", "login_failure")
     ]
-    return Dashboard(alerts=alerts, activity=activity, completed=sum(counts.values()))
+    return Dashboard(alerts=alerts, activity=activity, completed=completed)

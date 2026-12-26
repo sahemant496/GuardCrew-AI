@@ -1,7 +1,39 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { loginBuckets, searchAlerts, alertName } from '../src/data.js'
+import { loginBuckets, searchAlerts, alertName, matchingHistory, orderAlerts, auditSnapshot } from '../src/data.js'
+
+test('risk order breaks ties by time and leaves the original list untouched', () => {
+  const alerts=[{score:0,time:'2026-12-01T01:00:00Z'},{score:25,time:'2026-11-30T00:00:00Z'},
+    {score:25,time:'2026-11-30T10:00:00Z'}]
+  assert.deepEqual(orderAlerts(alerts,'risk'),[alerts[2],alerts[1],alerts[0]])
+  assert.deepEqual(orderAlerts(alerts,'latest'),[alerts[0],alerts[2],alerts[1]])
+  assert.equal(alerts[0].score,0)
+})
+
+test('audit download anchors later pages to the initial newest record', async () => {
+  const data=Array.from({length:205},(_,index)=>({id:205-index}))
+  const result=await auditSnapshot(async path=>{
+    const params=new URL(path,'http://localhost').searchParams
+    const offset=Number(params.get('offset'))
+    if(offset)assert.equal(params.get('through_id'),'205')
+    return data.slice(offset,offset+Number(params.get('limit')))
+  })
+  assert.deepEqual(result,data)
+})
+
+test('only verified stream evidence can borrow device and location details', () => {
+  const event={id:'e1',user:'demo',time:'2026-12-28T10:00:00Z',type:'login_success',session:'s1',device:'d1',country:'GB'}
+  const record={...event,city:'London',time:'2026-12-28T11:00:00+01:00'}
+  const report={evidence_events:[event],evidence_source:'stream'}
+  assert.deepEqual(matchingHistory(report,[record]),[record])
+  for(const key of Object.keys(event)){
+    assert.deepEqual(matchingHistory(report,[{...record,[key]:'different'}]),[])
+  }
+  for(const source of ['case','unknown',undefined]){
+    assert.deepEqual(matchingHistory({...report,evidence_source:source},[record]),[])
+  }
+})
 
 test('all 28 simulation days give the dataset totals, excluding MFA changes', () => {
   const events = JSON.parse(readFileSync(new URL('../../backend/data/synthetic/events.json', import.meta.url)))

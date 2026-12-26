@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowDownToLine, BookOpenText, ChevronDown, Fingerprint, Globe2, History,
-  LoaderCircle, Monitor, ShieldCheck, ShieldQuestion, X } from 'lucide-react'
-import { countryName, download, ruleNames, stamp, title } from './data'
+import { AlertTriangle, ArrowDownToLine, BookOpenText, ChevronDown, CircleCheck, LoaderCircle, ScanSearch, X } from 'lucide-react'
+import { countryName, download, ruleNames, stamp, seconds, title } from './data'
 import { Risk } from './Overview'
 
 function Timeline({items}) {
@@ -15,9 +14,6 @@ function Timeline({items}) {
     </li>)}</ol>
 }
 
-function Fact({label,children}) {
-  return <div className="fact"><span>{label}</span><strong>{children||'Unavailable'}</strong></div>
-}
 
 function AnalystBrief({brief}) {
   if (!brief) return null
@@ -51,86 +47,107 @@ function AnalystBrief({brief}) {
   </section>
 }
 
-function ReportBody({report:r,history,warning}) {
-  const [tab,setTab]=useState('Overview')
+
+function EventSection({name,items,history=false,active,onToggle}){
+  const expanded=active===name
+  return <section className="event-section">
+    <button className="event-toggle" aria-label={name} aria-expanded={expanded} onClick={()=>onToggle(expanded?'':name)}>
+      {name}<span>{items.length} <ChevronDown size={13}/></span>
+    </button>
+    {expanded?<Timeline items={items}/>:history?
+      <div className="login-well">{items.slice(0,3).map(event=>
+        <div key={event.id}><div><code>{[event.ip_address,event.city||event.country].filter(Boolean).join(' · ')||event.id}</code>
+          <small>{stamp(event.time)} UTC</small></div><span>Success</span></div>
+      )}</div>:
+      <ul className="evidence-well">{items.slice(0,3).map(e=>
+        <li key={e.id}><time>{seconds(e.time)} UTC</time> — {title(e.type)} · {e.id}</li>
+      )}</ul>}
+    {!items.length&&<small>No events available.</small>}
+  </section>
+}
+
+function ReportBody({report:r,history,warning,preview,open}) {
+  const [active,setActive]=useState('')
   const index = new Map(history.map(e=>[e.id,e]))
   const login=index.get(r.alert_id)
   const events=r.evidence_events.map(e=>({...index.get(e.id),...e})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   const past=events.filter(e=>r.evidence.history_ids.includes(e.id))
-  const countries=[...new Set(past.map(e=>e.country).filter(Boolean))].map(countryName)
-  const devices=[...new Set(past.map(e=>e.device).filter(Boolean))]
+  // Match the engine's raw comparisons. Blank fields cannot establish familiarity.
+  const countries=[...new Set(past.map(e=>e.country).filter(value=>value?.trim()))]
+  const devices=[...new Set(past.map(e=>e.device).filter(value=>value?.trim()))]
   const known = (list,value) => !list.length?'Insufficient history':list.includes(value)?'Previously seen':'Unfamiliar'
-  return <>
-    <div className="invest-summary">
-      <div className="score" style={{'--score':r.score*3.6+'deg'}}><div><strong>{r.score}</strong><span>/ 100</span></div></div>
-      <div className="grow min-w-0"><div className="eyebrow">Risk score</div>
-        <h2>{login?.username || r.user}</h2><p>{r.user} · {stamp(r.time)} UTC</p>
-      </div>
-      <Risk value={r.risk_level}/>
+  return <div className="detail-body">
+    <section className="score">
+      <div><h4>Calculated Risk Score</h4><strong className={r.risk_level}>{r.score}</strong> / 100</div>
+      <div><Risk value={r.priority}/><small>{r.recent_failures} failures · 10 min</small></div>
+    </section>
+    {warning&&<p className="notice">{warning}</p>}
+    {r.priority!==r.risk_level&&<p className="notice">Score band is {title(r.risk_level)}. Comparison history is incomplete.</p>}
+    <div className="facts">
+      <section>
+        <h4>User Details</h4>
+        <strong>{login?.username||r.user}</strong>
+        <code>{r.user}<br/>{r.session}</code>
+        <small>MFA · {login?.mfa_status?title(login.mfa_status):'Unavailable'}</small>
+      </section>
+      <section>
+        <h4>Device Information</h4>
+        <strong>{[login?.operating_system,login?.browser].filter(Boolean).join(' · ')||r.device}</strong>
+        <code>{r.device}</code>
+        <small className={known(devices,r.device)==='Unfamiliar'?'red':''}>{known(devices,r.device)}</small>
+      </section>
+      <section className="location">
+        <div className="between"><h4>Location Analysis</h4><code>{login?.ip_address}</code></div>
+        <p>{[login?.city,countryName(r.country)].filter(Boolean).join(', ')} · {known(countries,r.country)}</p>
+        <small>Prior countries · {countries.map(countryName).join(', ')||'Unavailable'}</small>
+      </section>
     </div>
-    <div className="tabs">{['Overview','Evidence timeline','Login history'].map(name=>
-      <button key={name} className={tab===name?'active':''} onClick={()=>setTab(name)}>{name}</button>)}</div>
-    <div className="detail-body" key={tab}>
-      {warning&&<p className="notice">{warning}</p>}
-      {tab==='Overview'&&<>
-        <AnalystBrief brief={r.analyst_brief}/>
-        <div className="next-step"><ShieldCheck size={19}/><div><strong>Recommended next step</strong><p>{r.next_step}</p></div></div>
-        <h3><Fingerprint/>Investigation findings</h3>
-        {r.findings.map(item=><div className="finding" key={item.rule}>
-          <div className="flex justify-between gap-3"><strong>{ruleNames[item.rule]||title(item.rule)}</strong><b>+{item.points} points</b></div>
-          <p>{item.reason}</p>
-          <details><summary>{item.event_ids.length} supporting events <ChevronDown size={13}/></summary>{item.event_ids.join(', ')}</details>
-        </div>)}
-        {!r.findings.length&&<p>No detection rule matched the supplied events.</p>}
-        {r.gaps.map(gap=><p className="notice" key={gap}>{gap}</p>)}
-        <h3><ShieldQuestion/>User details</h3>
-        <div className="facts">
-          <Fact label="User ID">{r.user}</Fact><Fact label="Session">{r.session}</Fact>
-          <Fact label="MFA status">{login?.mfa_status&&title(login.mfa_status)}</Fact>
-          <Fact label="Recent failures">{String(r.recent_failures)}</Fact>
-        </div>
-        <h3><Monitor/>Device information</h3>
-        <div className="facts"><Fact label="Device ID">{r.device}</Fact>
-          <Fact label="Device history">{known(devices,r.device)}</Fact>
-          <Fact label="Operating system">{login?.operating_system}</Fact><Fact label="Browser">{login?.browser}</Fact>
-        </div>
-        <h3><Globe2/>Location analysis</h3>
-        <div className="facts"><Fact label="Login location">{[...new Set([login?.city,countryName(r.country)].filter(Boolean))].join(', ')}</Fact>
-          <Fact label="Source IP">{login?.ip_address}</Fact>
-          <Fact label="Country history">{known(countries,countryName(r.country))}</Fact>
-          <Fact label="Previous countries">{countries.join(', ')}</Fact>
-        </div>
-      </>}
-      {tab==='Evidence timeline'&&<><h3><History/>Evidence timeline · {events.length}</h3>
-        <p>Events used in this report, newest first. All times are UTC.</p>
-        <Timeline items={events}/></>}
-      {tab==='Login history'&&<><h3><History/>Login history</h3>
-        <p>{r.history_count} prior successful logins in 30 days · {title(r.history_status)}. Times in UTC.</p>
-        <Timeline items={past}/></>}
-      <div className="report-meta">Report {r.report_id}<br/>Saved {stamp(r.investigated_at)} UTC · No account actions taken</div>
-      <button className="control" onClick={()=>download(r)}><ArrowDownToLine size={15}/>Download JSON</button>
-    </div>
-  </>
+    <EventSection name="Login history" items={past} history active={active} onToggle={setActive}/>
+    <EventSection name="Evidence timeline" items={events} active={active} onToggle={setActive}/>
+    <section className="findings">
+      <h4>Investigation Findings</h4>
+      {r.findings.map(item=><div className="finding" key={item.rule}>
+        <div className="between"><strong>{ruleNames[item.rule]||title(item.rule)}</strong><b>+{item.points} points</b></div>
+        <p>{item.reason}</p>
+        <details><summary>{item.event_ids.length} supporting events <ChevronDown size={13}/></summary>{item.event_ids.join(', ')}</details>
+      </div>)}
+      {!r.findings.length&&<p>No detection rule matched the supplied events.</p>}
+      {r.gaps.map(gap=><p className="notice" key={gap}>{gap}</p>)}
+    </section>
+    <AnalystBrief brief={r.analyst_brief}/>
+    <section className="next-step">
+      <h4>Recommended Next Steps</h4>
+      <p><CircleCheck size={14}/>{r.next_step}</p>
+      {preview?<button className="investigate primary-action" onClick={()=>open(preview)}><ScanSearch size={15}/>Investigate &amp; save</button>:
+        <><button className="control" onClick={()=>download(r)}><ArrowDownToLine size={14}/>Download JSON</button>
+          <small className="report-meta">Report {r.report_id}<br/>Saved {stamp(r.investigated_at)} UTC · No account actions taken</small></>}
+    </section>
+  </div>
 }
 
-export default function Investigation({view,close}) {
+export default function Investigation({view,close,split,open}){
   const ref=useRef()
   useEffect(()=>{
+    if(split)return
     const dialog=ref.current
     dialog.showModal()
     return ()=>dialog.close()
-  },[])
-  return <dialog ref={ref} aria-label="Identity investigation" onCancel={close}
-    onClick={e=>{if(e.target===ref.current)close()}}>
-    <div className="drawer">
-      <div className="drawer-heading">
-        <div><span className="eyebrow cyan">Simulation mode</span><h2>{view.person?'User history':'Investigation'} · {view.id}</h2></div>
-        <button aria-label="Close panel" className="icon-button" onClick={close}><X size={20}/></button>
-      </div>
-      {view.error?<div className="empty"><AlertTriangle size={23}/>{view.error}</div>:
+  },[split])
+  const body=<div className="drawer">
+    <div className="drawer-heading">
+      <ScanSearch className="amber" size={16}/>
+      <div className="grow"><h3>{view.person?'User history':'Investigation'} · {view.id}</h3>
+        <small>FastAPI Identity Agent · {view.preview?'Read-only preview':'Simulation response'}</small></div>
+      <button aria-label="Close panel" className="icon-button" onClick={close}><X size={16}/></button>
+    </div>
+    {view.error?<div className="empty"><AlertTriangle size={20}/>{view.error}</div>:
       view.busy?<div className="empty"><LoaderCircle className="animate-spin"/>Retrieving evidence…</div>:
       view.person?<div className="detail-body"><h2>{view.person.username}</h2><p>{view.history.length} recorded events · UTC</p><Timeline items={view.history}/></div>:
-      <ReportBody report={view.report} history={view.history} warning={view.warning}/>}
-    </div>
-  </dialog>
+      <ReportBody key={view.report.report_id||'preview'} {...view} open={open}/>}
+  </div>
+  return split?<section className="inspector panel" aria-label="Identity investigation"
+    onKeyDown={e=>{if(e.key==='Escape')close()}}>{body}</section>:
+    <dialog ref={ref} aria-label="Identity investigation" onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+      {body}
+    </dialog>
 }

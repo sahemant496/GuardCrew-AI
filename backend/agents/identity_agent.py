@@ -27,7 +27,7 @@ def analyze_case(case: Case) -> Report:
     analyze_location(login, history, assessment)
     analyze_device(login, history, assessment)
     analyze_failures(failures, assessment)
-    changes = analyze_activity(case, assessment)
+    changes, unlinked = analyze_activity(case, assessment)
 
     priority = assessment.priority
     next_step = NEXT_STEPS[priority]
@@ -50,6 +50,7 @@ def analyze_case(case: Case) -> Report:
             history_ids=[event.id for event in history],
             failure_ids=[event.id for event in failures],
             mfa_change_ids=[event.id for event in changes],
+            unlinked_mfa_ids=[event.id for event in unlinked],
         ),
         findings=assessment.findings,
         gaps=assessment.gaps,

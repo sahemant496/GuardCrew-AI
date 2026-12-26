@@ -10,6 +10,10 @@ GuardCrew's Identity Agent checks fictional sign-ins using four rules. Run it fr
 
 Go to [GuardCrew AI](http://127.0.0.1:5173/) when both local servers are running. The **Simulation mode** badge identifies the fictional environment. Select **Investigate** on an alert to save a new FastAPI report, review findings, and open **Evidence timeline** or **Login history**. **Reports** lets you reopen a saved investigation or download its JSON without creating another report.
 
+The dashboard uses the Obsidian Amber design. On wide screens the first alert opens in a read-only preview beside the table. Select a username to preview another alert. Smaller screens open the same evidence in a drawer. Previewing never creates a report or calls OpenAI. Expand **Login History** or **Evidence Timeline** to see the full event list.
+
+See the [desktop dashboard](docs/guardcrew-dashboard.png), [phone layout](docs/guardcrew-mobile.png) and [mobile evidence drawer](docs/guardcrew-mobile-investigation.png).
+
 To start from scratch, finish the Python setup below, then run the FastAPI command in section 2. In a second PowerShell window at the project root, use Node.js 22.12+ and npm.
 
 ```powershell
@@ -19,8 +23,9 @@ npm --prefix frontend run dev
 
 Install dependencies once. For subsequent starts just run the second command. Do not start a second instance on an occupied port. Vite listens on `127.0.0.1:5173` and forwards `/api` requests to FastAPI on `127.0.0.1:8001`. Both servers bind to localhost. Online analysis is disabled by default. Use **Refresh** for changes made outside the dashboard.
 
-- The overview shows the six selected alerts. Risk levels come from the Identity Agent's previews. **Completed investigations** counts saved reports, including repeated runs. **Pending reviews** counts selected alerts without a matching report.
-- The chart shows successful and failed logins across all simulated accounts, ending at the latest simulated activity. The seven-day view groups events into six-hour UTC intervals. The update time and audit entries use the actual UTC clock.
+- The overview shows six selected alerts. Risk levels come from the agent's previews. **Completed investigations** counts all saved reports, including repeat runs. **Pending reviews** counts selected alerts without a verified stream investigation. The Reports page shows review priority so missing history remains visible at zero points.
+- **Recent Login Activity** shows the latest three alerted sign-ins. Select its chart icon to see successful and failed logins across all simulated accounts. The seven-day view groups events into six-hour UTC intervals. The update time and audit entries use the actual UTC clock.
+- Press **Ctrl+K** to search alerts. **Export Audit** saves a JSON snapshot of the local audit trail. Each page of the export uses the same upper ID so reading the log cannot duplicate entries.
 - Use **Security Alerts** to filter by risk or pending status. **Identity Agent** lists accounts and their history. **Investigations** is the pending queue. **Audit Logs** displays local API activity.
 - Run `npm --prefix frontend test` for the frontend data checks and `npm --prefix frontend run build` to create the production bundle. The Vite proxy is for local development and preview.
 
@@ -140,6 +145,10 @@ The SQLite tables are `reports` and `audit_log`. The audit log records the UTC t
 
 HTTP 404 means an ID was not found. HTTP 422 indicates invalid input, such as a malformed report UUID. HTTP 503 indicates a local storage problem. Check the server terminal for details.
 
+Saved reports include `evidence_source`. An alert ID or login alone uses the synthetic stream (`stream`). A supplied events list, even an empty one, creates a standalone report (`case`). Older snapshots without a source are labeled `unknown`. Only stream reports clear matching pending alerts and display additional verified directory details. Older reports remain readable and count toward completed investigations.
+
+The audit log records reads of the log itself. For stable pages of `GET /audit-logs`, pass the newest ID from the first page as `through_id` with later `limit` and `offset` values. The dashboard handles this automatically. Select **Refresh** to see newer entries.
+
 ### Investigate a single alert
 
 If you know a saved login ID, call `GET /investigate/{alert_id}` or use the command below without starting the server.
@@ -204,7 +213,7 @@ See the [complete example report](backend/examples/investigation_report.json) fo
 - `risk_level` follows the numeric bands of 0–24 LOW, 25–59 MEDIUM and 60–100 HIGH.
 - `history_status` is `INSUFFICIENT_HISTORY` when no usable prior country or no usable prior device is available. A zero score with missing history still needs review. A single usable value for each field is enough for the demo.
 - `priority` keeps HIGH scores visible even with incomplete history. Otherwise missing comparison history gives `INSUFFICIENT_HISTORY`, and remaining cases use the numeric risk level.
-- `evidence` lists the IDs of earlier successes, recent failures (even below five) and matching MFA changes. `gaps` identifies missing comparison data and MFA changes with no session ID. A missing field cannot support a finding.
+- `evidence` lists the IDs of earlier successes, recent failures (even below five) and matching MFA changes. `gaps` identifies missing comparison data and session information. MFA additions in the 15-minute window with no usable session ID stay in `evidence.unlinked_mfa_ids` for review and earn no points.
 - `next_step` recommends a review step. `actions_taken` is always empty.
 
 The time limits include exactly 30 days before, 10 minutes before and 15 minutes after the alert. Events at the exact login instant count in none of these windows. MFA events must match both account and session.
@@ -222,6 +231,16 @@ The result should be MEDIUM at 45 points. The failures and MFA change still coun
     .\.venv\Scripts\python.exe -m unittest -v
 
 Run this from the project root to include the original tests in `test_identity_agent.py` and the new ones in `backend/tests/`. The API tests run in memory, so you can leave Uvicorn stopped. Read the four-failure test to see why one fewer failure changes the score. Leave the original four cases unchanged so the tests remain repeatable.
+
+After `npm --prefix frontend ci`, run the frontend checks in an installed Chrome browser. For Microsoft Edge, set `$env:GUARDCREW_BROWSER = 'msedge'` first.
+
+```powershell
+npm --prefix frontend test
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe -m backend.tests.browser_check
+```
+
+The browser check uses a temporary database and its own localhost ports. It opens all six simulated alerts, checks the evidence and downloaded JSON, then verifies saved reports, audit pagination, mobile navigation and recovery from an API error. OpenAI calls are mocked.
 
 ## 6. Replay the larger synthetic dataset
 

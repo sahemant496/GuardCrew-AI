@@ -27,7 +27,8 @@
     ],
     "mfa_change_ids": [
       "change-1"
-    ]
+    ],
+    "unlinked_mfa_ids": []
   },
   "findings": [
     {

@@ -1,5 +1,6 @@
 """Exercise the FastAPI app in memory with fictional cases only."""
 
+import asyncio
 import os
 import sqlite3
 import unittest
@@ -30,9 +31,10 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         )
         self.addAsyncCleanup(self.client.aclose)
 
-    def assert_saved_report(self, response, expected):
+    def assert_saved_report(self, response, expected, source="case"):
         """Check new storage metadata and preserve every field from the original engine."""
         payload = response.json()
+        self.assertEqual(payload.pop("evidence_source"), source)
         report_id = UUID(payload.pop("report_id"))
         self.assertEqual(report_id.version, 4)
         self.assertEqual(response.headers["Location"], f"/reports/{report_id}")
@@ -99,6 +101,118 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("text/html", response.headers["content-type"])
         self.assertIn(app.title, response.text)
 
+    async def test_independent_case_cannot_complete_a_stream_investigation(self):
+        """An empty case can reuse a real demo ID without evaluating its stored context."""
+        login = load_case(SAMPLE.parent / "synthetic/cases/evt-00218.json")["login"]
+        independent = await self.client.post("/investigate", json={"login": login, "events": []})
+        self.assertEqual(independent.json()["priority"], "INSUFFICIENT_HISTORY")
+        dashboard = (await self.client.get("/dashboard")).json()
+        self.assertEqual(dashboard["completed"], 1)
+        self.assertFalse(any(a["investigated"] for a in dashboard["alerts"]))
+        self.assertEqual(independent.json()["evidence_source"], "case")
+        # The same moment written with a different offset still identifies the stream login.
+        login["time"] = "2026-12-28T18:10:35+05:30"
+        enriched = await self.client.post("/investigate", json={"login": login})
+        self.assertEqual(enriched.json()["evidence_source"], "stream")
+        dashboard = (await self.client.get("/dashboard")).json()
+        self.assertEqual([a["alert_id"] for a in dashboard["alerts"] if a["investigated"]], ["evt-00218"])
+
+    async def test_unlinked_mfa_gap_has_traceable_evidence(self):
+        """Retain a sessionless event for human review without awarding MFA points."""
+        case = load_case(SAMPLE)
+        del case["events"][-1]["session"]
+        response = await self.client.post("/investigate", json=case)
+        report = (await self.client.get(response.headers["Location"])).json()
+        self.assertEqual(report["score"], 25)
+        self.assertEqual(report["evidence"]["mfa_change_ids"], [])
+        self.assertIn("demo-mfa", " ".join(report["gaps"]))
+        self.assertIn("demo-mfa", [e["id"] for e in report["evidence_events"]])
+        self.assertEqual(report["evidence"]["unlinked_mfa_ids"], ["demo-mfa"])
+        points = report["analyst_brief"]["review_points"]
+        self.assertIn("demo-mfa", [event for point in points for event in point["event_ids"]])
+
+    async def test_snapshot_audit_paging(self):
+        """Logging page reads and later requests must not duplicate or skip older rows."""
+        for _ in range(5):
+            await self.client.get("/health")
+        first = (await self.client.get("/audit-logs?limit=3")).json()
+        await self.client.get("/alerts")
+        anchor = first[0]["id"]
+        second = (await self.client.get(f"/audit-logs?limit=3&offset=3&through_id={anchor}")).json()
+        self.assertEqual([row["id"] for row in first + second], [5, 4, 3, 2, 1])
+        self.assertEqual((await self.client.get("/audit-logs?through_id=0")).status_code, 422)
+
+    async def test_invalid_time_and_nonfinite_input_are_audited(self):
+        """Bad UTC offsets and non-standard JSON numbers must never save a report."""
+        case = load_case(SAMPLE)
+        case["login"]["time"] = "2026-12-26T10:00:00+00:60"
+        response = await self.client.post("/investigate", json=case)
+        self.assertEqual(response.status_code, 422)
+        response = await self.client.post("/investigate", content='{"alert_id":NaN}',
+                                          headers={"Content-Type": "application/json"})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.store.recent(1, 0), [])
+        self.assertEqual([r.status_code for r in self.store.audit_records(10, 0)], [422, 422])
+
+    async def test_corrupt_snapshot_cannot_be_returned_as_a_valid_report(self):
+        """A damaged row should return an audited storage error without leaking its contents."""
+        saved = await self.client.post("/investigate", json={"alert_id": "evt-00218"})
+        with self.store.connection() as db:
+            db.execute("UPDATE reports SET payload='broken-test-payload'")
+        for path in (saved.headers["Location"], "/reports", "/dashboard"):
+            with self.assertLogs("backend.main", level="ERROR"):
+                response = await self.client.get(path)
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn("broken-test-payload", response.text)
+        self.assertEqual([r.status_code for r in self.store.audit_records(3, 0)], [503, 503, 503])
+
+    async def test_simultaneous_runs_keep_separate_reports_and_audits(self):
+        """Check one committed UUID and exactly one creation audit per concurrent request."""
+        ids = ["evt-00218", "evt-00489", "evt-00396"] * 2
+        responses = await asyncio.gather(*[
+            self.client.post("/investigate", json={"alert_id": event}) for event in ids
+        ])
+        self.assertEqual([response.status_code for response in responses], [200] * len(ids))
+        reports = [response.json() for response in responses]
+        self.assertEqual([r["alert_id"] for r in reports], ids)
+        self.assertEqual([r["score"] for r in reports], [25, 30, 20] * 2)
+        saved_ids = {UUID(r["report_id"]) for r in reports}
+        self.assertEqual(len(saved_ids), len(ids))
+        self.assertCountEqual([row.report_id for row in self.store.recent(10, 0)], saved_ids)
+        audits = self.store.audit_records(10, 0)
+        self.assertCountEqual([row.report_id for row in audits], saved_ids)
+        self.assertTrue(all(row.method == "POST" and row.status_code == 200 for row in audits))
+        with self.store.connection() as db:
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+
+    async def test_missing_input_file_is_audited_without_saving(self):
+        """A file outage leaves the independent SQLite audit log available."""
+        with patch("backend.services.event_store.EVENTS", self.store.path.with_name("missing.json")):
+            with self.assertLogs("backend.main", level="ERROR"):
+                response = await self.client.post("/investigate", json={"alert_id": "evt-00218"})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("missing.json", response.text)
+        self.assertEqual(self.store.recent(1, 0), [])
+        audit, = self.store.audit_records(10, 0)
+        self.assertEqual((audit.method, audit.route, audit.status_code), ("POST", "/investigate", 503))
+
+    async def test_travel_remains_a_hypothesis_and_mfa_is_reviewable_at_low_risk(self):
+        """Ground truth is test-only. Explain a possible false alert without asserting it."""
+        travel = (await self.client.post("/investigate", json={"alert_id": "evt-00489"})).json()
+        self.assertEqual((travel["priority"], travel["score"]), ("MEDIUM", 30))
+        point, = travel["analyst_brief"]["review_points"]
+        self.assertEqual(point["signal"], "new_country")
+        self.assertIn("may be travelling", point["legitimate_explanation"])
+        self.assertIn("travel dates", point["recommended_check"])
+        self.assertNotIn("ground_truth", travel)
+        mfa = (await self.client.post("/investigate", json={"alert_id": "evt-00396"})).json()
+        self.assertEqual((mfa["priority"], mfa["score"]), ("LOW", 20))
+        self.assertEqual(mfa["findings"][0]["event_ids"], ["evt-00397"])
+        self.assertIn("approved enrollment", mfa["analyst_brief"]["review_points"][0]["missing_evidence"])
+        self.assertEqual(travel["actions_taken"], [])
+        self.assertEqual(mfa["actions_taken"], [])
+        self.transport.assert_not_called()
+
     async def test_api_matches_python_reports(self):
         """Verify every report field and check that cases stay independent."""
         for name in ("suspicious", "normal", "first_login", "retries"):
@@ -150,7 +264,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved.json(), investigate(sample))
         incoming = {"login": sample["login"]}
         enriched = await self.client.post("/investigate", json=incoming)
-        self.assert_saved_report(enriched, saved.json())
+        self.assert_saved_report(enriched, saved.json(), source="stream")
         empty = await self.client.post("/investigate", json={**incoming, "events": []})
         self.assertEqual(empty.json()["priority"], "INSUFFICIENT_HISTORY")
         self.assertEqual(empty.json()["recent_failures"], 0)

@@ -1,5 +1,6 @@
 """Validate simulated events and describe the report sent to the caller."""
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -10,14 +11,16 @@ NonBlank = Annotated[str, Field(pattern=r"\S")]
 RiskLevel = Literal["HIGH", "MEDIUM", "LOW"]
 Priority = RiskLevel | Literal["INSUFFICIENT_HISTORY"]
 HistoryStatus = Literal["SUFFICIENT", "INSUFFICIENT_HISTORY"]
+EvidenceSource = Literal["stream", "case", "unknown"]
 
 
 def parse_time(text: str) -> datetime:
     """Parse an event's local time with its offset so comparisons use real instants."""
-    value = datetime.fromisoformat(text)
-    if value.tzinfo is None:
-        raise ValueError("Include a time zone such as +05:30 on each event.")
-    return value
+    # fromisoformat alone silently normalizes invalid offsets such as +00:60.
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?"
+                        r"(Z|[+-]\d{2}:[0-5]\d)", text):
+        raise ValueError("Use a timestamp such as 2026-12-26T10:00:00+05:30 or a UTC time ending in Z.")
+    return datetime.fromisoformat(text)
 
 
 class Event(BaseModel, frozen=True):
@@ -89,6 +92,7 @@ class Evidence(BaseModel):
     history_ids: list[str]
     failure_ids: list[str]
     mfa_change_ids: list[str]
+    unlinked_mfa_ids: list[str] = Field(default_factory=list)
 
 
 class Report(BaseModel):
@@ -192,6 +196,7 @@ class SavedReport(Report):
     report_id: UUID
     investigated_at: AwareDatetime
     evidence_events: list[Event]
+    evidence_source: EvidenceSource = "unknown"
     # Historical SQLite records predate optional analyst briefs.
     analyst_brief: AnalystBrief | None = None
 

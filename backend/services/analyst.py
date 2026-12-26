@@ -68,6 +68,13 @@ ANGLES = {
             "Look for a matching recovery request and independent confirmation from the owner.",
         ),
     },
+    "unlinked_mfa": {
+        "session_check": Angle(
+            "The enrollment may belong to a different session.",
+            "The MFA event has no usable session ID.",
+            "Look for a session identifier in additional simulated enrollment records.",
+        ),
+    },
     "limited_history": {
         "baseline": Angle(
             "This may be the user's first sign-in in the available records.",
@@ -90,6 +97,7 @@ EXPLANATIONS = {
     "recent_failures": "Repeated failures before a success can indicate someone guessing credentials.",
     "mfa_method_added": "A new MFA method in the same session could give another person future access.",
     "limited_history": "Some comparisons could not be made. Missing history earns no risk points.",
+    "unlinked_mfa": "An MFA addition could not be linked to this login. It earned no points.",
     "no_match": "None of the four checks triggered. This does not establish that the session was safe.",
 }
 
@@ -115,6 +123,8 @@ def _signals(report: Report) -> dict[str, list[str]]:
                for item in report.findings}
     if report.history_status == "INSUFFICIENT_HISTORY":
         signals["limited_history"] = [report.alert_id, *report.evidence.history_ids]
+    if report.evidence.unlinked_mfa_ids:
+        signals["unlinked_mfa"] = [report.alert_id, *report.evidence.unlinked_mfa_ids]
     if not signals:
         signals["no_match"] = [report.alert_id, *report.evidence.history_ids, *report.evidence.failure_ids]
     return signals

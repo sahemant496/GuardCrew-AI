@@ -11,6 +11,13 @@ from backend.services.risk_engine import classify_score
 
 
 class EngineTests(unittest.TestCase):
+    def test_documented_handoff_is_the_current_read_only_report(self):
+        """Protect the example consumed by future callers from report format drift."""
+        example = load_case(CASES.parent / "backend/examples/investigation_report.json")
+        actual = investigate(load_case(CASES / "suspicious.json"))
+        self.assertEqual(actual, example)
+        self.assertEqual(actual["actions_taken"], [])
+
     def test_every_combination_of_the_four_rules(self):
         """Exercise every rule alone, alongside each other rule and with no matches."""
         for country, device, failures, mfa in product((False, True), repeat=4):

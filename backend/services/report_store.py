@@ -6,7 +6,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from backend.models.schemas import AnalystBrief, AuditRecord, Case, Report, ReportSummary, SavedReport
+from pydantic import ValidationError
+
+from backend.models.schemas import (
+    AnalystBrief, AuditRecord, Case, EvidenceSource, Report, ReportSummary, SavedReport,
+)
 
 DATABASE = Path(__file__).resolve().parents[1] / "data" / "guardcrew.sqlite3"
 
@@ -26,6 +30,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
     report_id TEXT
 );
 """
+
+
+class InvalidSnapshot(Exception):
+    """A database row cannot be read as the expected report format."""
 
 
 class ReportStore:
@@ -48,15 +56,18 @@ class ReportStore:
         with self.connection() as db:
             db.execute("SELECT report_id FROM reports LIMIT 1").fetchone()
 
-    def save(self, case: Case, report: Report, brief: AnalystBrief | None = None) -> SavedReport:
+    def save(self, case: Case, report: Report, brief: AnalystBrief | None = None,
+             *, evidence_source: EvidenceSource = "case") -> SavedReport:
         """Commit the report and creation audit together, excluding unrelated events."""
         evidence = report.evidence
-        ids = set(evidence.history_ids + evidence.failure_ids + evidence.mfa_change_ids)
+        ids = set(evidence.history_ids + evidence.failure_ids + evidence.mfa_change_ids
+                  + evidence.unlinked_mfa_ids)
         saved = SavedReport(
             **report.model_dump(),
             report_id=uuid4(),
             investigated_at=datetime.now(UTC),
             analyst_brief=brief,
+            evidence_source=evidence_source,
             evidence_events=[case.login, *(event for event in case.events if event.id in ids)],
         )
         with self.connection() as db:
@@ -74,7 +85,10 @@ class ReportStore:
                 "SELECT payload FROM reports ORDER BY investigated_at DESC, rowid DESC LIMIT ? OFFSET ?",
                 (limit, offset),
             )
-            return [ReportSummary.model_validate_json(row[0]) for row in rows]
+            try:
+                return [ReportSummary.model_validate_json(row[0]) for row in rows]
+            except ValidationError:
+                raise InvalidSnapshot from None
 
     def get(self, report_id: UUID) -> SavedReport | None:
         """Load the original snapshot without rerunning the investigation."""
@@ -82,22 +96,30 @@ class ReportStore:
             row = db.execute(
                 "SELECT payload FROM reports WHERE report_id = ?", (str(report_id),)
             ).fetchone()
-        return SavedReport.model_validate_json(row[0]) if row else None
+        try:
+            return SavedReport.model_validate_json(row[0]) if row else None
+        except ValidationError:
+            raise InvalidSnapshot from None
 
-    def investigation_counts(self) -> dict[tuple[str, str, str], int]:
-        """Count saved runs while distinguishing repeated runs of the same alert."""
+    def investigation_counts(self) -> tuple[int, set[tuple[str, str]]]:
+        """Count all runs, but clear pending alerts only for verified stream lookups."""
         with self.connection() as db:
+            if db.execute("SELECT 1 FROM reports WHERE NOT json_valid(payload) LIMIT 1").fetchone():
+                raise InvalidSnapshot
             rows = db.execute(
                 "SELECT json_extract(payload, '$.alert_id'), json_extract(payload, '$.user'), "
-                "json_extract(payload, '$.time'), COUNT(*) FROM reports GROUP BY 1, 2, 3"
-            )
-            return {(event, user, time): count for event, user, time, count in rows}
+                "json_extract(payload, '$.evidence_source'), COUNT(*) FROM reports GROUP BY 1, 2, 3"
+            ).fetchall()
+            return sum(row[3] for row in rows), {(a, u) for a, u, src, _ in rows if src == "stream"}
 
-    def audit_records(self, limit: int, offset: int) -> list[AuditRecord]:
-        """Page through the audit log, starting at the most recent entry."""
+    def audit_records(self, limit: int, offset: int, through_id: int | None = None) -> list[AuditRecord]:
+        """Anchor pages to the first ID so logging a read cannot shift later pages."""
         with self.connection() as db:
             db.row_factory = sqlite3.Row
-            rows = db.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset))
+            rows = db.execute(
+                "SELECT * FROM audit_log WHERE id <= ? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (through_id if through_id is not None else 2**63 - 1, limit, offset),
+            )
             return [AuditRecord.model_validate(dict(row)) for row in rows]
 
     def audit(self, method: str, route: str, status: int, report_id: UUID | None = None) -> None:

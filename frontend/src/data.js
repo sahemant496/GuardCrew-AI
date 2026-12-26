@@ -18,6 +18,17 @@ export const ruleNames = {
 }
 export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') || 'Routine login'
 export const title = value => value.toLowerCase().replaceAll('_', ' ').replace(/^./, s => s.toUpperCase())
+
+// Only attach directory details when the saved event still matches the simulation.
+export function matchingHistory(report, records) {
+  if (report.evidence_source !== 'stream') return []
+  const saved = new Map(report.evidence_events.map(event => [event.id, event]))
+  return records.filter(row => {
+    const event = saved.get(row.id)
+    return event && Date.parse(event.time) === Date.parse(row.time) &&
+      ['user','type','session','country','device'].every(key => row[key] === event[key])
+  })
+}
 export const countryName = code => {
   try { return new Intl.DisplayNames('en', {type: 'region'}).of(code) }
   catch { return code }
@@ -25,11 +36,18 @@ export const countryName = code => {
 export const date = (value, options = {month:'short',day:'numeric'}) =>
   new Date(value).toLocaleString('en-US', { timeZone: 'UTC', ...options })
 export const clock = value => date(value, {hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+export const seconds = value => date(value, {hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
 export const stamp = value => date(value) + ', ' + clock(value)
 export const searchAlerts = (alerts, query) => {
   const term = query.trim().toLowerCase()
   return alerts.filter(a => [a.user, a.username, a.alert_id, a.ip_address, a.device, a.city,
     countryName(a.country), a.risk_level, alertName(a)].join(' ').toLowerCase().includes(term))
+}
+
+// Never change the shared dashboard array. Ties keep the latest sign-in first.
+export function orderAlerts(alerts, order) {
+  return [...alerts].sort((a,b) =>
+    (order==='risk' && b.score-a.score) || Date.parse(b.time)-Date.parse(a.time))
 }
 
 // Use the newest simulated timestamp, not the workstation's current date.
@@ -54,10 +72,36 @@ export function loginBuckets(activity, days) {
   return buckets
 }
 
-export function download(report) {
+// Tie a preview to the engine's exact evidence list. Never fetch unrelated accounts.
+export async function previewAlert(alert) {
+  const report = await api('/investigate/'+encodeURIComponent(alert.alert_id))
+  const records = await api('/users/'+encodeURIComponent(report.user)+'/history')
+  const ids = new Set([report.alert_id,...Object.values(report.evidence).flat()])
+  const history = records.filter(event=>ids.has(event.id)&&event.user===report.user)
+  const login = history.find(event=>event.id===report.alert_id)
+  if(history.length!==ids.size || !login || login.session!==report.session ||
+      login.device!==report.device || login.country!==report.country ||
+      Date.parse(login.time)!==Date.parse(report.time)) {
+    throw new Error('The simulation changed. Refresh to reload the alert evidence.')
+  }
+  return {report:{...report,evidence_events:history},history}
+}
+
+// Reading audit pages creates new entries. Keep the first page's upper bound fixed.
+export async function auditSnapshot(read=api) {
+  const rows=[]
+  while(true){
+    const anchor=rows.length?'&through_id='+rows[0].id:''
+    const page=await read('/audit-logs?limit=100&offset='+rows.length+anchor)
+    rows.push(...page)
+    if(page.length<100)return rows
+  }
+}
+
+export function download(report,filename='guardcrew-' + report.report_id + '.json') {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type:'application/json'}))
-  link.download = 'guardcrew-' + report.report_id + '.json'
+  link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

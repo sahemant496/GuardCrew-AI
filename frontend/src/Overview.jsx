@@ -1,61 +1,56 @@
 import { useState } from 'react'
-import { ArrowUpRight, ChevronDown, CircleCheckBig, Clock3, ShieldAlert, TriangleAlert,
-  Earth, Fingerprint, MonitorSmartphone, KeyRound, ScanSearch, MapPin, ShieldCheck,
-  SlidersHorizontal, Search } from 'lucide-react'
+import { ChevronDown, ClipboardList, Shield, TriangleAlert, ShieldCheck,
+  ScanSearch, Search, ChartNoAxesCombined, CheckCheck } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts'
-import { alertName, clock, countryName, date, loginBuckets, searchAlerts, stamp, title } from './data'
+import { alertName, clock, date, loginBuckets, searchAlerts, stamp, title, orderAlerts, seconds } from './data'
 
 export function Risk({value}) {
-  return <span className={'risk ' + value}><i/>{title(value)}</span>
+  return <span className={'risk '+value}>{title(value)}</span>
 }
 
-export function Select({label, value, change, children}) {
+function Select({label,value,change,children}){
   return <div className="select"><select aria-label={label} value={value} onChange={e=>change(e.target.value)}>
     {children}</select><ChevronDown size={14}/></div>
 }
 
-function Metric({label, value, Icon, tone, action, index}) {
-  // Decorative contour lines are deliberately separate from measured activity.
-  return <button className={'panel metric ' + tone} onClick={action}>
-    <span className="metric-title">{label}</span>
-    <span className="metric-icon"><Icon size={19}/></span>
-    <strong>{value}</strong>
-    <svg className="contour" viewBox="0 0 165 65" preserveAspectRatio="none" aria-hidden="true">
-      {Array.from({length:14},(_,i)=><path key={i}
-        d={`M-4 ${54+i*1.5} C42 ${58-i*3+index*3},57 ${8+i*4+index*6},92 ${28+i*2} S138 ${5+i*4},176 ${2+i*3}`}
-        stroke="currentColor" strokeWidth=".85" fill="none" opacity={.63-i*.027}/>)}
-    </svg>
+function Metric({label,value,Icon,tone,action,hint}){
+  return <button className={'metric panel '+tone} onClick={action}>
+    <span className="metric-title">{label}<Icon size={17}/></span>
+    <span className="metric-value"><strong>{value}</strong><small>{hint}</small></span>
   </button>
 }
 
 function ActivityChart({activity}) {
   const [days,setDays]=useState(7)
-  const rows = loginBuckets(activity, days)
-  const labels = rows.filter((_,i)=>i%4===0).map(item=>item.time)
+  const rows=loginBuckets(activity,days)
+  const ticks=rows.filter((_,i)=>i%(days===7?8:6)===0).map(row=>row.time)
+  const series=[['success','Successful','#5cdda8'],['failed','Failed','#ffb4ab']]
   return <section className="panel chart">
-    <div className="panel-heading"><h2>Recent login activity</h2>
+    <div className="panel-heading"><h2>Login activity</h2>
       <Select label="Activity period" value={days} change={v=>setDays(Number(v))}>
         <option value="1">Last 24 hours</option><option value="7">Last 7 days</option>
         <option value="28">Last 28 days</option>
       </Select>
     </div>
-    <div className="legend"><span><i className="cyan"/>Successful</span><span><i className="red"/>Failed</span></div>
+    <div className="legend">{series.map(([key,label,color])=>
+      <span key={key}><i style={{color}}/>{label}<b>{rows.reduce((sum,row)=>sum+row[key],0)}</b></span>
+    )}</div>
     <div className="plot" aria-label="Login counts by simulated UTC time">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={rows} margin={{left:0,right:14,top:8,bottom:0}}>
-          <defs>{[['success','#27d3f2'],['failed','#ff707e']].map(([id,color])=>
+        <AreaChart data={rows} margin={{left:0,right:12,top:8,bottom:0}}>
+          <defs>{series.map(([id,,color])=>
             <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity=".29"/>
+              <stop offset="0%" stopColor={color} stopOpacity=".31"/>
               <stop offset="100%" stopColor={color} stopOpacity=".01"/>
             </linearGradient>)}</defs>
-          <CartesianGrid stroke="#263347" strokeDasharray="3 5" vertical={false}/>
-          <XAxis dataKey="time" ticks={labels} tickFormatter={days===1?clock:v=>date(v)}
-            tick={{fill:'#91a3ba',fontSize:11}} axisLine={false} tickLine={false} tickMargin={11} minTickGap={13}/>
-          <YAxis allowDecimals={false} width={27} tick={{fill:'#91a3ba',fontSize:11}} axisLine={false} tickLine={false}/>
+          <CartesianGrid stroke="#524435" strokeDasharray="3 5" vertical={false}/>
+          <XAxis dataKey="time" ticks={ticks} tickFormatter={days===1?clock:v=>date(v)}
+            tick={{fill:'#d7c3af',fontSize:11}} axisLine={false} tickLine={false} tickMargin={11} minTickGap={8}/>
+          <YAxis allowDecimals={false} width={28} tick={{fill:'#d7c3af',fontSize:11}} axisLine={false} tickLine={false}/>
           <Tooltip labelFormatter={t=>stamp(t)+' UTC'} cursor={{stroke:'#65819d',strokeDasharray:'3 4'}}
-            contentStyle={{background:'#101e30',border:'1px solid #32445b',borderRadius:9,fontSize:12}}/>
-          {['success','failed'].map((key,i)=><Area key={key} type="monotone" name={i?'Failed':'Successful'}
-            dataKey={key} stroke={i?'#ff7185':'#22d3ee'} strokeWidth={2.3} fill={'url(#'+key+')'}
+            contentStyle={{background:'#0d0e10',border:'1px solid #524435',borderRadius:9,fontSize:12}}/>
+          {series.map(([key,label,color])=><Area key={key} type="monotone" name={label}
+            dataKey={key} stroke={color} strokeWidth={2} fill={'url(#'+key+')'}
             activeDot={{r:4}} isAnimationActive={false}/>)}
         </AreaChart>
       </ResponsiveContainer>
@@ -63,92 +58,108 @@ function ActivityChart({activity}) {
   </section>
 }
 
+
 const levels=['HIGH','MEDIUM','LOW']
 function Distribution({alerts,filter}) {
   const total=alerts.length
-  let start=0
-  const values=levels.map(level=>{
-    const count=alerts.filter(a=>a.risk_level===level).length
-    const percent=total?count*100/total:0
-    const item={level,count,percent,start}
-    start+=percent
-    return item
-  })
+  const average=total?Math.round(alerts.reduce((sum,a)=>sum+a.score,0)/total):0
+  const counts=levels.map(level=>({level,count:alerts.filter(a=>a.risk_level===level).length}))
   return <section className="panel distribution">
-    <div className="panel-heading"><h2>Risk distribution</h2></div>
-    <div className="distribution-body">
-      <div className="risk-ring">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="#1c2b41" strokeWidth="12"/>
-          {values.map(({level,start,percent})=>percent>0&&
-            <circle className={level} key={level} cx="60" cy="60" r="50" pathLength="100" fill="none"
-              stroke="currentColor" strokeWidth="12" transform="rotate(-90 60 60)"
-              strokeDasharray={Math.max(.1,percent-(percent===100?0:1.15))+' 100'} strokeDashoffset={-start}/>)}
-        </svg>
-        <div><strong>{total}</strong><span>Total alerts</span></div>
-      </div>
-      <div className="risk-list">{values.map(({level,count,percent})=>
-        <button key={level} onClick={()=>filter(level)} title={'Show '+title(level)+' risk alerts'}>
-          <i className={level}/>{title(level)}<b>{count}</b><span>{Math.round(percent)}%</span>
-        </button>)}</div>
-    </div>
+    <div className="module-title"><div><h3>Risk Distribution</h3><small>{total} alerts by severity</small></div><code>AVG {average}</code></div>
+    <div className="bar" aria-hidden="true">{counts.map(({level,count})=>count>0&&
+      <span className={level} style={{flex:count}} key={level}/>)}</div>
+    <div className="breakdown">{counts.map(({level,count})=>
+      <button key={level} onClick={()=>filter(level)} title={'Show '+title(level)+' risk alerts'}>
+        <i className={level}/>{title(level)}<b>{count}</b>
+      </button>)}</div>
   </section>
 }
 
-const icons={new_country: Earth, new_device: MonitorSmartphone, recent_failures:KeyRound, mfa_method_added:Fingerprint}
-export function AlertsTable({alerts,open,all,initial='ALL',query='',setQuery}) {
+function Recent({data,open}){
+  const [trends,setTrends]=useState(false)
+  return <section className="panel recent">
+    <div className="module-title"><div><h3>Recent Login Activity</h3><small>Latest alerted sign-ins · UTC</small></div>
+      <button className="icon-button" aria-label="Login activity trends" aria-expanded={trends} title="Login activity trends" onClick={()=>setTrends(!trends)}>
+        <ChartNoAxesCombined size={16}/>
+      </button>
+    </div>
+    {trends?<ActivityChart activity={data.activity}/>:orderAlerts(data.alerts,'latest').slice(0,3).map(a=>
+      <button key={a.alert_id} className="recent-row" onClick={()=>open(a,'preview')} title={'Preview '+a.alert_id}>
+        <span>{a.username}<code>{a.ip_address} · {a.city}</code></span><time>{seconds(a.time)}</time>
+      </button>
+    )}
+  </section>
+}
+
+export function AlertsTable({alerts,open,all=false,initial='ALL',query='',setQuery,view}) {
   const [risk,setRisk]=useState(initial)
-  const [pending,setPending]=useState(false)
-  const rows=searchAlerts(alerts,query).filter(a=>(risk==='ALL'||a.risk_level===risk)&&(!pending||!a.investigated))
-  return <section className="panel alerts-card">
-    <div className="panel-heading table-heading">
-      {all?<label className="field"><Search size={16}/><input placeholder="Search alerts" aria-label="Search alerts" value={query} onChange={e=>setQuery(e.target.value)}/></label>:
-      <h2>Security alerts</h2>}
-      <div className="controls">
-        {all&&<button className={'control '+(pending?'selected':'')} onClick={()=>setPending(!pending)} aria-pressed={pending}>
-          <SlidersHorizontal size={14}/>Pending</button>}
-        <Select label="Risk filter" value={risk} change={setRisk}><option value="ALL">All risks</option>
-          {levels.map(l=><option key={l} value={l}>{title(l)}</option>)}</Select>
-        {!all&&<button className="text-button" onClick={()=>setQuery(risk)}>View all <ArrowUpRight size={15}/></button>}
+  const [status,setStatus]=useState('All')
+  const [order,setOrder]=useState('latest')
+  const matches=searchAlerts(alerts,query).filter(a=>risk==='ALL'||a.risk_level===risk)
+  const rows=orderAlerts(matches.filter(a=>status==='All'||a.investigated===(status==='Reviewed')),order)
+  function reset(){
+    setRisk('ALL');setStatus('All')
+    if(all)setQuery('')
+  }
+  return <section className={'alerts-card '+(all?'expanded':'compact')}>
+    <div className="table-heading">
+      {all?<label className="field"><Search size={16}/><input placeholder="Search alerts, users or IPs" aria-label="Search alerts" value={query} onChange={e=>setQuery(e.target.value)}/></label>:
+        <div className="table-title"><h2>Security Alerts</h2><small>Showing {rows.length} of {alerts.length}</small></div>}
+      <div className="filters" role="group" aria-label="Risk filter">
+        {['ALL',...levels].map(level=><button key={level} aria-pressed={risk===level} onClick={()=>setRisk(level)}>{title(level)}</button>)}
       </div>
     </div>
-    <div className="table-wrap">
-      <table className="alerts"><thead><tr>
-        <th>Alert type</th><th>User</th><th>Location</th><th>Risk level</th><th>Time (UTC)</th><th>Action</th>
+    {all&&<div className="alert-tools">
+      <div className="filters" role="group" aria-label="Review status">
+        {['All','Pending','Reviewed'].map(label=><button key={label} aria-pressed={status===label} onClick={()=>setStatus(label)}>{label}</button>)}
+      </div>
+      <Select label="Sort alerts" value={order} change={setOrder}>
+        <option value="latest">Latest first</option><option value="risk">Highest risk</option>
+      </Select>
+    </div>}
+    <div className="table-wrap panel">
+      <table className="alerts" aria-label="Security alerts"><thead><tr>
+        <th>Alert ID</th><th>Identity &amp; Anomaly</th>{all&&<><th>Location</th><th>Time (UTC)</th></>}
+        <th>Severity</th><th>Risk</th><th>Action</th>
       </tr></thead>
-      <tbody>{rows.map(a=>{
-        const Icon=icons[a.rules[0]]||ShieldCheck
-        return <tr key={a.alert_id}>
-          <td className="type-cell"><div className="flex items-center gap-3">
-            <span className={'item-icon '+(a.rules[0]||'green')}><Icon size={17}/></span>
-            <div><strong>{alertName(a)}</strong><small>{a.alert_id}</small></div>
-          </div></td>
-          <td className="user-cell">{a.username}</td>
-          <td className="location-cell"><span className="inline-flex items-center gap-1.5" title={countryName(a.country)}>
-            <MapPin size={14}/>{a.city}, {a.country}</span></td>
-          <td className="level-cell"><Risk value={a.risk_level}/></td>
-          <td className="time-cell">{stamp(a.time)}</td>
-          <td className="action-cell"><button className="investigate" onClick={()=>open(a)}
-            aria-label={'Investigate '+a.username}><ScanSearch size={15}/>Investigate</button></td>
-        </tr>})}</tbody></table>
+      <tbody>{rows.map(a=><tr key={a.alert_id} className={view?.id===a.alert_id?'selected':''}>
+        <td className="alert-id"><code>{a.alert_id}</code></td>
+        <td className="identity"><button title="Preview evidence without saving" onClick={()=>open(a,'preview')}>
+          <span>{a.username}{a.investigated&&<CheckCheck className="green" size={14} aria-label="Reviewed"/>}</span>
+          <small>{alertName(a)}</small></button></td>
+        {all&&<><td className="city">{a.city}, {a.country}</td><td className="time">{stamp(a.time)}</td></>}
+        <td className="severity"><Risk value={a.risk_level}/></td>
+        <td className="points"><code className={a.risk_level}>{a.score}</code></td>
+        <td className="action"><button className="investigate" onClick={()=>open(a)} disabled={view?.busy&&view.id===a.alert_id&&!view.automatic}
+          aria-label={'Investigate '+a.username} title={a.investigated?'Save another investigation':'Investigate and save report'}>
+          <ScanSearch size={14}/>Investigate</button></td>
+      </tr>)}</tbody></table>
+      {!rows.length&&<div className="empty" role="status">No matching alerts.<button className="text-button" onClick={reset}>Clear filters</button></div>}
     </div>
-    {!rows.length&&<div className="empty">No alerts match your filters.</div>}
   </section>
 }
 
-export default function Overview({data,open,go}) {
+export default function Overview({data,open,go,view,inspector}){
   const alerts=data.alerts
   const show=risk=>go('alerts',risk)
+  const high=alerts.filter(a=>a.risk_level==='HIGH').length
+  const pending=alerts.filter(a=>!a.investigated).length
   return <>
-    <div className="metrics">
-      <Metric label="Total alerts" value={alerts.length} tone="cyan" Icon={ShieldAlert} index={0} action={()=>show('ALL')}/>
-      <Metric label="High-risk alerts" value={alerts.filter(a=>a.risk_level==='HIGH').length} tone="red" Icon={TriangleAlert} index={2} action={()=>show('HIGH')}/>
-      <Metric label="Completed investigations" value={data.completed} tone="green" Icon={CircleCheckBig} index={1} action={()=>go('reports')}/>
-      <Metric label="Pending reviews" value={alerts.filter(a=>!a.investigated).length} tone="amber" Icon={Clock3} index={3} action={()=>go('investigations')}/>
+    <section className="metrics" aria-label="Key security metrics">
+      <Metric label="Total Alerts" value={alerts.length} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Simulation"/>
+      <Metric label="High-Risk Alerts" value={high} tone="red" Icon={TriangleAlert} action={()=>show('HIGH')} hint="60+ points"/>
+      <Metric label="Completed Investigations" value={data.completed} tone="green" Icon={ShieldCheck} action={()=>go('reports')} hint="Saved reports"/>
+      <Metric label="Pending Reviews" value={pending} tone="amber" Icon={ClipboardList} action={()=>go('investigations')} hint={'Of '+alerts.length+' alerts'}/>
+    </section>
+    <div className={'dashboard-grid '+(inspector?'split':'')}>
+      <div className="primary">
+        <AlertsTable alerts={alerts} open={open} view={view}/>
+        <div className="analytics">
+          <Distribution alerts={alerts} filter={show}/>
+          <Recent data={data} open={open}/>
+        </div>
+      </div>
+      {inspector}
     </div>
-    <div className="charts">
-      <ActivityChart activity={data.activity}/><Distribution alerts={alerts} filter={show}/>
-    </div>
-    <AlertsTable alerts={alerts} open={open} setQuery={show}/>
   </>
 }
