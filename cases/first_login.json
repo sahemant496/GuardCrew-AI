@@ -1,0 +1,12 @@
+{
+  "login": {
+    "id": "D",
+    "user": "demo-01",
+    "time": "2026-12-26T10:00:00+05:30",
+    "type": "login_success",
+    "session": "session-D",
+    "country": "IN",
+    "device": "laptop-01"
+  },
+  "events": []
+}

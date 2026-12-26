@@ -1,0 +1,7 @@
+fastapi==0.168.5
+pydantic==2.14.4
+uvicorn==0.58.0
+# Responses API requests and in-memory FastAPI tests.
+httpx==0.29.0
+# Load backend environment variables via uvicorn --env-file .env.
+python-dotenv==1.2.5

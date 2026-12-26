@@ -1,0 +1,56 @@
+{
+  "evt-00030": {
+    "scenario": "normal_login",
+    "ground_truth": "routine",
+    "context": "The account owner signed in from a familiar location and device.",
+    "rules": [],
+    "score": 0,
+    "priority": "LOW",
+    "recent_failures": 0
+  },
+  "evt-00122": {
+    "scenario": "unfamiliar_country",
+    "ground_truth": "needs_review",
+    "context": "A Tokyo sign-in follows a history in Toronto. The location change is unexplained.",
+    "rules": ["new_country"],
+    "score": 30,
+    "priority": "MEDIUM",
+    "recent_failures": 0
+  },
+  "evt-00218": {
+    "scenario": "multiple_failed_logins",
+    "ground_truth": "needs_review",
+    "context": "Six consecutive failures were followed by success within six minutes.",
+    "rules": ["recent_failures"],
+    "score": 25,
+    "priority": "MEDIUM",
+    "recent_failures": 6
+  },
+  "evt-00306": {
+    "scenario": "unrecognised_device",
+    "ground_truth": "needs_review",
+    "context": "A new device appeared in the usual city. Ownership is unconfirmed.",
+    "rules": ["new_device"],
+    "score": 25,
+    "priority": "MEDIUM",
+    "recent_failures": 0
+  },
+  "evt-00396": {
+    "scenario": "suspicious_mfa_change",
+    "ground_truth": "unauthorised_change",
+    "context": "The simulated owner did not approve the authenticator added four minutes after login.",
+    "rules": ["mfa_method_added"],
+    "score": 20,
+    "priority": "LOW",
+    "recent_failures": 0
+  },
+  "evt-00489": {
+    "scenario": "legitimate_travel",
+    "ground_truth": "false_alarm",
+    "context": "The simulated owner confirmed travel from Brisbane to Singapore with the usual computer.",
+    "rules": ["new_country"],
+    "score": 30,
+    "priority": "MEDIUM",
+    "recent_failures": 0
+  }
+}

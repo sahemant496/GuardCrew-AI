@@ -1,0 +1,29 @@
+{
+  "login": {
+    "id": "demo-login",
+    "user": "demo-02",
+    "time": "2026-12-26T10:00:00+05:30",
+    "type": "login_success",
+    "session": "demo-session",
+    "country": "IN",
+    "device": "phone-02"
+  },
+  "events": [
+    {
+      "id": "demo-history",
+      "user": "demo-02",
+      "time": "2026-12-24T10:00:00+05:30",
+      "type": "login_success",
+      "session": "earlier-session",
+      "country": "IN",
+      "device": "laptop-01"
+    },
+    {
+      "id": "demo-mfa",
+      "user": "demo-02",
+      "time": "2026-12-26T10:03:00+05:30",
+      "type": "mfa_method_added",
+      "session": "demo-session"
+    }
+  ]
+}

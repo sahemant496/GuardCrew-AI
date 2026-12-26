@@ -1,0 +1,79 @@
+{
+  "agent": "Identity Agent",
+  "alert_id": "C",
+  "user": "demo-01",
+  "session": "session-C",
+  "country": "SG",
+  "device": "phone-02",
+  "time": "2026-12-26T10:00:00+05:30",
+  "priority": "HIGH",
+  "score": 100,
+  "risk_level": "HIGH",
+  "history_status": "SUFFICIENT",
+  "history_count": 3,
+  "recent_failures": 5,
+  "evidence": {
+    "history_ids": [
+      "past-1",
+      "past-2",
+      "past-3"
+    ],
+    "failure_ids": [
+      "fail-55",
+      "fail-56",
+      "fail-57",
+      "fail-58",
+      "fail-59"
+    ],
+    "mfa_change_ids": [
+      "change-1"
+    ]
+  },
+  "findings": [
+    {
+      "rule": "new_country",
+      "points": 30,
+      "reason": "Country SG differs from prior values ['IN'].",
+      "event_ids": [
+        "C",
+        "past-1",
+        "past-2",
+        "past-3"
+      ]
+    },
+    {
+      "rule": "new_device",
+      "points": 25,
+      "reason": "Device phone-02 differs from prior values ['laptop-01'].",
+      "event_ids": [
+        "C",
+        "past-1",
+        "past-2",
+        "past-3"
+      ]
+    },
+    {
+      "rule": "recent_failures",
+      "points": 25,
+      "reason": "5 failed logins in the preceding 10 minutes.",
+      "event_ids": [
+        "fail-55",
+        "fail-56",
+        "fail-57",
+        "fail-58",
+        "fail-59"
+      ]
+    },
+    {
+      "rule": "mfa_method_added",
+      "points": 20,
+      "reason": "An MFA method was added in this session within 15 minutes.",
+      "event_ids": [
+        "change-1"
+      ]
+    }
+  ],
+  "gaps": [],
+  "next_step": "Ask an analyst to verify the session and request endpoint evidence.",
+  "actions_taken": []
+}
