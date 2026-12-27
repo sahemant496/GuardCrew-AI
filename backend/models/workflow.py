@@ -61,6 +61,7 @@ class Workflow(BaseModel):
     state: State
     action: Action | None
     transitions: list[Transition] = Field(default_factory=list)
+    evidence_requests: list[str] = Field(default_factory=list)
 
 
     @model_validator(mode="after")

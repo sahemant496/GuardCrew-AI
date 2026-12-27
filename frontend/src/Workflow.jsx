@@ -8,7 +8,7 @@ const icons={Master:Workflow,Identity:Fingerprint,Endpoint:Monitor,Network:Netwo
 const tone={review:'amber',complete:'green',limited:'muted',pending:'amber',
   approved:'amber',executed:'amber',verified:'green',failed:'red'}
 const labels={not_required:'No proposal',pending:'Awaiting approval',executed:'Awaiting verification',
-  failed:'Verification failed',review:'Review',limited:'Limited data',complete:'Complete'}
+  failed:'Verification failed · Review needed',review:'Review',limited:'Limited data',complete:'Complete'}
 const status=value=>labels[value]||title(value)
 
 // Each node opens the corresponding execution snapshot, including the original IDs.
@@ -36,6 +36,7 @@ export function Pipeline({flow,compact=false}){
       <strong>{chosen.agent==='Threat Intel'?'Threat Intelligence':chosen.agent} Agent</strong>
       <small>{seconds(chosen.started_at)} UTC · {Math.max(0,Date.parse(chosen.finished_at)-Date.parse(chosen.started_at))||'<1'} ms · Investigation snapshot</small>
       <p>{chosen.summary}</p>
+      {chosen.agent==='Master'&&flow.evidence_requests?.map((item,i)=><p key={i} className="amber">{item}</p>)}
       <details><summary>Source events ({chosen.event_ids.length}) <ChevronDown size={13}/></summary>
         <code>{chosen.event_ids.join(', ')}</code></details>
     </div>}
@@ -66,6 +67,7 @@ export function ResponsePanel({flow,onChange}){
   return <section className="response-box">
     <div className="between flex-wrap"><strong className="flex items-center gap-2"><ShieldCheck size={16}/>Response</strong>
       <small className={tone[flow.state]} role="status">{flow.session?status(flow.state):'Read only'}</small></div>
+    {flow.state==='failed'&&<p role="alert" className="red">Unresolved. Review the simulated session and investigate again.</p>}
     {flow.action&&<>
       <p>{flow.agents.find(run=>run.agent==='Response').summary}</p>
       <p>Target · <code>{flow.user}</code> on <code>{flow.session}</code>. Simulation only.</p>

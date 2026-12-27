@@ -111,7 +111,9 @@ class ReportStore:
             report = SavedReport.model_validate_json(row[1])
             if (flow.report_id != report_id or report.report_id != report_id
                     or flow.session != report.session or flow.user != report.user
-                    or flow.alert_id != report.alert_id):
+                    or flow.alert_id != report.alert_id
+                    or any(not set(run.event_ids) <= {e.id for e in report.evidence_events}
+                           for run in flow.agents)):
                 raise InvalidSnapshot
             return flow
         except ValidationError:
@@ -128,11 +130,17 @@ class ReportStore:
             where = "WHERE json_extract(payload, '$.action') IS NOT NULL" if requests_only else ""
             order = ("CASE json_extract(payload, '$.state') WHEN 'pending' THEN 0 "
                      "WHEN 'approved' THEN 1 WHEN 'executed' THEN 2 ELSE 3 END, " if requests_only else "")
-            rows = db.execute(f"SELECT payload FROM workflows {where} ORDER BY {order}rowid DESC "
+            rows = db.execute(f"SELECT report_id FROM workflows {where} ORDER BY {order}rowid DESC "
                               "LIMIT ? OFFSET ?", (limit, offset))
             try:
-                return [Workflow.model_validate_json(row[0]) for row in rows]
-            except ValidationError:
+                result = []
+                for row in rows:
+                    flow = self._load_flow(db, UUID(row[0]))
+                    if flow is None:
+                        raise InvalidSnapshot
+                    result.append(flow)
+                return result
+            except ValueError:
                 raise InvalidSnapshot from None
 
     def respond(self, report_id: UUID, op: Operation, cmd: Command) -> Workflow | None:
@@ -152,11 +160,17 @@ class ReportStore:
         """Return a bounded page in reverse creation order."""
         with self.connection() as db:
             rows = db.execute(
-                "SELECT payload FROM reports ORDER BY investigated_at DESC, rowid DESC LIMIT ? OFFSET ?",
+                "SELECT report_id, payload FROM reports ORDER BY investigated_at DESC, rowid DESC LIMIT ? OFFSET ?",
                 (limit, offset),
             )
             try:
-                return [ReportSummary.model_validate_json(row[0]) for row in rows]
+                results = []
+                for key, payload in rows:
+                    report = SavedReport.model_validate_json(payload)
+                    if str(report.report_id) != key:
+                        raise InvalidSnapshot
+                    results.append(ReportSummary.model_validate(report, from_attributes=True))
+                return results
             except ValidationError:
                 raise InvalidSnapshot from None
 
@@ -167,7 +181,10 @@ class ReportStore:
                 "SELECT payload FROM reports WHERE report_id = ?", (str(report_id),)
             ).fetchone()
         try:
-            return SavedReport.model_validate_json(row[0]) if row else None
+            saved = SavedReport.model_validate_json(row[0]) if row else None
+            if saved and saved.report_id != report_id:
+                raise InvalidSnapshot
+            return saved
         except ValidationError:
             raise InvalidSnapshot from None
 

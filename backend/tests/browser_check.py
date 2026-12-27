@@ -33,6 +33,7 @@ def run_browser_check() -> None:
         port = listener.getsockname()[1]
         server = uvicorn.Server(uvicorn.Config(main.app, log_level="warning"))
         thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        started = monotonic()
         thread.start()
         try:
             deadline = monotonic() + 15
@@ -40,6 +41,7 @@ def run_browser_check() -> None:
                 if not thread.is_alive() or monotonic() > deadline:
                     raise RuntimeError("Temporary API did not start")
                 sleep(0.05)
+            print(f"Uvicorn thread to ready (modules already loaded): {monotonic()-started:.3f}s")
             subprocess.run(["node", "checks/dashboard.mjs", str(port)], cwd=frontend,
                            check=True, timeout=150)
             # Use a different private database for the Windows dashboard contract.

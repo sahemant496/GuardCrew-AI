@@ -113,6 +113,8 @@ Country, source device familiarity and MFA enrollment need other evidence. These
 
 ## Local API and verification
 
+The Master records `evidence_requests` in each new workflow for missing evidence and manual follow-up. It does not initiate collection. Each local agent call has a two-second wait limit. A failed specialist appears as limited, while an unavailable Identity scorer prevents report creation. The Windows workflow remains read-only. See [the audit](AUDIT_REPORT.md) for scope and measured results.
+
 [Swagger documentation](http://127.0.0.1:8001/docs) · [API schema](http://127.0.0.1:8001/openapi.json)
 
 Use `GET /alerts` to obtain an imported ID. `GET /workflows/preview/{alert_id}` previews all six agents. `POST /investigate` accepts the selected `alert_id` and stores a report. The Windows API rejects supplied logins and standalone cases. Use `GET /reports/{report_id}` and `GET /workflows/{report_id}` to read saved results. The CLI previews the latest imported success with `python identity_agent.py` or a chosen one with `--alert-id`. It also supports an explicitly supplied standalone JSON file for offline development.
@@ -121,6 +123,7 @@ Run these checks from the project folder. They use isolated test inputs and temp
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe -m backend.tests.audit_matrix
 npm --prefix frontend test
 npm --prefix frontend run build
 .\.venv\Scripts\python.exe -m backend.tests.browser_check

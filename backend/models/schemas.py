@@ -117,6 +117,23 @@ class Report(BaseModel):
     next_step: str
     actions_taken: list[str] = Field(default_factory=list, max_length=0)
 
+    @model_validator(mode="after")
+    def consistent_assessment(self) -> Self:
+        """Reject damaged snapshots without changing historical scores."""
+        from backend.services.risk_engine import POINTS, classify_score
+
+        rules = {item.rule for item in self.findings}
+        band = classify_score(self.score)
+        priority = "INSUFFICIENT_HISTORY" if (
+            self.history_status == "INSUFFICIENT_HISTORY" and band != "HIGH"
+        ) else band
+        if (len(rules) != len(self.findings)
+                or any(POINTS.get(item.rule) != item.points for item in self.findings)
+                or self.score != sum(item.points for item in self.findings)
+                or self.risk_level != band or self.priority != priority):
+            raise ValueError("Inconsistent risk assessment.")
+        return self
+
 
 class AlertReference(BaseModel, extra="forbid"):
     """Reference a successful sign-in in the local event stream."""
@@ -199,6 +216,18 @@ class SavedReport(Report):
     evidence_source: EvidenceSource = "unknown"
     # Historical SQLite records predate optional analyst briefs.
     analyst_brief: AnalystBrief | None = None
+
+    @model_validator(mode="after")
+    def consistent_evidence(self) -> Self:
+        """Keep saved citations confined to this account and its evidence snapshot."""
+        ids = {event.id for event in self.evidence_events}
+        cited = {i for group in self.evidence.model_dump().values() for i in group}
+        references = [*self.findings, *(self.analyst_brief.review_points if self.analyst_brief else [])]
+        if (ids != cited | {self.alert_id} or len(ids) != len(self.evidence_events)
+                or any(event.user != self.user for event in self.evidence_events)
+                or any(not set(item.event_ids) <= ids for item in references)):
+            raise ValueError("Inconsistent evidence.")
+        return self
 
 
 class ReportSummary(BaseModel):

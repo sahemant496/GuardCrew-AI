@@ -74,7 +74,7 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
   const events=r.evidence_events.map(e=>({...index.get(e.id),...e})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   const past=events.filter(e=>r.evidence.history_ids.includes(e.id))
   // Match the engine's raw comparisons. Blank fields cannot establish familiarity.
-  const countries=[...new Set(past.map(e=>e.country).filter(value=>value?.trim()))]
+  const countries=[...new Set(past.map(e=>e.country?.trim().toUpperCase()).filter(Boolean))]
   const devices=[...new Set(past.map(e=>e.device).filter(value=>value?.trim()))]
   const known = (list,value) => !list.length?'Insufficient history':list.includes(value)?'Previously seen':'Unfamiliar'
   return <div className="detail-body">
@@ -105,7 +105,7 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
       </section>
       <section className="location">
         <div className="between"><h4>Location Analysis</h4><code>{login?.ip_address}</code></div>
-        <p>{[login?.city,countryName(r.country)].filter(Boolean).join(', ')} · {known(countries,r.country)}</p>
+        <p>{[login?.city,countryName(r.country.trim().toUpperCase())].filter(Boolean).join(', ')} · {known(countries,r.country.trim().toUpperCase())}</p>
         <small>Prior countries · {countries.map(countryName).join(', ')||'Unavailable'}</small>
       </section>
     </div>}

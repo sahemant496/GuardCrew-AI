@@ -44,6 +44,7 @@ async def invalid_request(request: Request, error: RequestValidationError) -> JS
     return JSONResponse(status_code=422, content={"detail": details})
 
 
+@app.exception_handler(master_agent.InvestigationUnavailable)
 @app.exception_handler(OSError)
 async def unavailable_input(request: Request, error: OSError) -> JSONResponse:
     """Let the audit middleware record a failed read when local files are unavailable."""
@@ -62,6 +63,9 @@ async def invalid_snapshot(request: Request, error: InvalidSnapshot) -> JSONResp
 async def audit_requests(request: Request, call_next) -> Response:
     """Audit API reads and errors. Successful investigations are audited inside save()."""
     try:
+        if request.method == "POST" and request.headers.get("sec-fetch-site") == "cross-site":
+            await run_in_threadpool(store.audit, request.method, "/cross-site", 403)
+            return JSONResponse(status_code=403, content={"detail": "Cross-site writes are disabled."})
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         route = getattr(request.scope.get("route"), "path", None)

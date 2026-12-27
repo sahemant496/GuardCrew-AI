@@ -123,6 +123,12 @@ reports, even for one case.
 
 ## Workflow and isolated response tests
 
+- Workflow `evidence_requests` describe missing evidence and manual follow-up.
+  Never interpret them as permission to collect logs. Keep optional agent
+  failures visible, reject unrelated citations and fail closed on scoring errors.
+  Run `python -m backend.tests.audit_matrix` in the project environment to
+  reproduce the local scenario matrix and timing sample without real records.
+
 - `GET /workflows/preview/{alert_id}` runs all agents offline without saving a
   workflow. Keep the Identity-only preview and command line compatible.
 - Save new workflows in the report creation transaction. Keep scores and
