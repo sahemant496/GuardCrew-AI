@@ -1,5 +1,6 @@
 """Windows import tests use temporary files and mocked Event Viewer records only."""
 
+import io
 import json
 import os
 import sys
@@ -32,6 +33,63 @@ class WindowsTests(unittest.IsolatedAsyncioTestCase):
         self.provider = self.enterContext(patch("backend.services.analyst.httpx.post"))
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
         self.addAsyncCleanup(self.client.aclose)
+
+    def run_import_cli(self, args, status=0, output=b""):
+        """Simulate PowerShell without opening any Windows channels or real profile files."""
+        with (patch.object(import_windows, "SNAPSHOT", self.path),
+              patch.object(sys, "platform", "win32"),
+              patch.dict(os.environ, {"SystemRoot": "C:/Windows"}),
+              patch("backend.import_windows.subprocess.run") as run,
+              patch("sys.stdout", new_callable=io.StringIO) as console):
+            run.return_value.returncode = status
+            run.return_value.stdout = output
+            run.return_value.stderr = b"sensitive error text"
+            code = import_windows.main(args)
+        self.assertNotIn("sensitive", console.getvalue())
+        return code, console.getvalue(), run.call_args_list
+
+    def test_access_check_only(self):
+        """A successful access check cannot run the collector or create a snapshot."""
+        code, message, calls = self.run_import_cli(["--check"])
+        self.assertEqual(code, 0)
+        self.assertIn("No events read or saved", message)
+        self.assertEqual(len(calls), 1)
+        script = calls[0].args[0][-1]
+        self.assertEqual(script, import_windows.ACCESS_CHECK)
+        self.assertNotIn("Get-WinEvent", script)
+        self.assertNotIn("ReadEvent", script)
+        self.assertFalse(self.path.exists())
+
+    def test_denied_before_collection(self):
+        """Distinguish access errors from query failures and preserve the last import."""
+        self.path.write_bytes(b"previous")
+        for status, reason in [(10, "denied read access"), (11, "Cannot open the Security query")]:
+            code, message, calls = self.run_import_cli([], status, b"sensitive output")
+            self.assertEqual(code, 1)
+            self.assertIn(reason, message)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(self.path.read_bytes(), b"previous")
+
+    def test_collector_after_access_check(self):
+        """A normal import checks access first and only saves validated records."""
+        code, _, calls = self.run_import_cli([], output=json.dumps(row(1)).encode())
+        self.assertEqual(code, 0)
+        self.assertEqual([call.args[0][-1] for call in calls],
+                         [import_windows.ACCESS_CHECK, import_windows.QUERY])
+        previous = self.path.read_bytes()
+        code, message, _ = self.run_import_cli([], output=b"sensitive malformed event")
+        self.assertEqual(code, 1)
+        self.assertIn("invalid record", message)
+        self.assertEqual(previous, self.path.read_bytes())
+
+    def test_access_guidance_depends_on_terminal(self):
+        """An elevated operator must not be sent through the same elevation step again."""
+        for status, detail in [(10, "not elevated"), (13, "even in an administrator session")]:
+            code, message, calls = self.run_import_cli(["--check"], status)
+            self.assertEqual(code, 1)
+            self.assertIn(detail, message)
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(self.path.exists())
 
     async def test_new_profile_and_injection(self):
         """A new profile presents no examples and rejects arbitrary case injection."""

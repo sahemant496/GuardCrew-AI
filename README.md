@@ -42,14 +42,29 @@ If a port is busy, check the links in step 1. Avoid starting duplicate servers o
 
 ## 3. Import your PC's log
 
-Open another PowerShell window under the same Windows profile. Use the command below only on a PC you are authorized to monitor.
+Open another PowerShell window under the same Windows profile. Use these commands only on a PC you are authorized to monitor. To check permission without reading or saving events, run the following first.
+
+```powershell
+Set-Location D:\GuardCrew-AI
+.\.venv\Scripts\python.exe -m backend.import_windows --check
+```
+
+If the message says **This terminal is not elevated**, the `(.venv)` prefix only indicates that Python's environment is active. On your own PC, if authorized, open a new administrator window using [PowerShell's RunAs option](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-process?view=powershell-5.1#example-5-start-powershell-as-an-administrator).
+
+```powershell
+Start-Process -FilePath powershell.exe -Verb RunAs -WorkingDirectory 'D:\GuardCrew-AI' -ArgumentList '-NoProfile'
+```
+
+Use the same Windows account. In the **new window**, repeat the check above. If access fails even in an administrator session, or if your PC is managed, ask IT to check Security channel read permissions. Keep the dashboard and API in ordinary terminals.
+
+Once the check succeeds, import in that same PowerShell window.
 
 ```powershell
 Set-Location D:\GuardCrew-AI
 .\.venv\Scripts\python.exe -m backend.import_windows
 ```
 
-You should see counts of successful and failed logons. No API key is needed. The command runs once. It uses [Get-WinEvent](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-5.1) to read the local Security channel. Windows can restrict access. If access is denied and you are authorized, open **PowerShell → Run as administrator** under the same account and repeat only the import. Keep the web servers unprivileged. On a managed PC, ask IT for approved read access.
+You should see counts of successful and failed logons. No API key is needed. The command runs once. It uses [Get-WinEvent](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-5.1) to read the local Security channel. A successful check confirms permission to open the query. Reading events and saving the snapshot are separate steps.
 
 The importer considers the newest 2,000 matching records from the last 30 days. It selects successful [event 4624](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624) and failed [event 4625](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625) logons of types 2 (interactive), 7 (unlock), 10 (remote interactive) and 11 (cached interactive). It filters common machine, system and unnamed accounts. It excludes service, batch and network-share logons. Network failures and some remote authentication attempts can therefore be absent.
 

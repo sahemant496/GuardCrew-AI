@@ -26,6 +26,8 @@ Only join account details for verified stream events in the evidence window.
 - Use only authorized local Windows snapshots for the dashboard. Never
   import records automatically or during testing. Use mock events in tests.
   The backend reads the profile snapshot without running PowerShell.
+  Keep `python -m backend.import_windows --check` limited to opening and
+  closing the query. Never collect events or write a snapshot during this check.
   Keep aliases, the alias key, SQLite and exports outside the repository.
   Do not enable external intelligence, OpenAI or response commands for this source.
 - The importer reads only local Security 4624/4625 interactive events and
