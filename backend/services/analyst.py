@@ -190,7 +190,7 @@ def _validate(plan: Plan, references: dict[str, list[str]], focuses: list[str]) 
             raise ValueError("Invalid evidence IDs")
 
 
-def build_brief(report: Report) -> AnalystBrief:
+def build_brief(report: Report, *, offline_only: bool = False) -> AnalystBrief:
     """Produce the same cited format offline or with a validated OpenAI review plan."""
     signals = _signals(report)
     focuses = [name for name, (required, _) in LINKS.items() if required <= signals.keys()]
@@ -204,7 +204,7 @@ def build_brief(report: Report) -> AnalystBrief:
         for rule, group in refs.items()
     ])
     key = os.getenv("OPENAI_API_KEY", "").strip()
-    if os.getenv("GUARDCREW_LLM_ENABLED", "").strip().lower() != "true":
+    if offline_only or os.getenv("GUARDCREW_LLM_ENABLED", "").strip().lower() != "true":
         fallback = "disabled"
     elif not key:
         fallback = "no_key"

@@ -12,6 +12,9 @@ from unittest.mock import patch
 import uvicorn
 
 from backend import main
+from backend.tests import EVENTS
+from backend.tests.test_windows import row
+from backend.import_windows import save
 from backend.services.report_store import ReportStore
 
 
@@ -20,6 +23,7 @@ def run_browser_check() -> None:
     frontend = Path(__file__).resolve().parents[2] / "frontend"
     with (
         TemporaryDirectory() as directory,
+        patch("backend.services.event_store.EVENTS", EVENTS),
         patch.object(main, "store", ReportStore(Path(directory) / "browser.sqlite3")),
         patch.dict(os.environ, {"GUARDCREW_LLM_ENABLED": "false", "OPENAI_API_KEY": ""}),
         patch("backend.services.analyst.httpx.post") as provider,
@@ -38,6 +42,14 @@ def run_browser_check() -> None:
                 sleep(0.05)
             subprocess.run(["node", "checks/dashboard.mjs", str(port)], cwd=frontend,
                            check=True, timeout=150)
+            # Use a different private database for the Windows dashboard contract.
+            snapshot = Path(directory) / "windows.json"
+            with (patch("backend.services.event_store.EVENTS", None),
+                  patch("backend.services.windows.SNAPSHOT", snapshot),
+                  patch.object(main, "store", ReportStore(Path(directory) / "windows.sqlite3"))):
+                save([row(i, 4625) for i in range(1, 6)] + [row(6)], snapshot)
+                subprocess.run(["node", "checks/windows.mjs", str(port)], cwd=frontend,
+                               check=True, timeout=90)
             provider.assert_not_called()
         finally:
             server.should_exit = True

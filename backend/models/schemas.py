@@ -1,4 +1,4 @@
-"""Validate simulated events and describe the report sent to the caller."""
+"""Validate local events and describe the report sent to the caller."""
 
 import re
 from datetime import datetime
@@ -11,7 +11,7 @@ NonBlank = Annotated[str, Field(pattern=r"\S")]
 RiskLevel = Literal["HIGH", "MEDIUM", "LOW"]
 Priority = RiskLevel | Literal["INSUFFICIENT_HISTORY"]
 HistoryStatus = Literal["SUFFICIENT", "INSUFFICIENT_HISTORY"]
-EvidenceSource = Literal["stream", "case", "unknown"]
+EvidenceSource = Literal["stream", "case", "unknown", "windows"]
 
 
 def parse_time(text: str) -> datetime:
@@ -101,9 +101,9 @@ class Report(BaseModel):
     agent: Literal["Identity Agent"] = "Identity Agent"
     alert_id: str
     user: str
-    session: str
-    country: str
-    device: str
+    session: str | None
+    country: str | None
+    device: str | None
     time: str
     priority: Priority
     score: int = Field(ge=0, le=100)
@@ -119,13 +119,13 @@ class Report(BaseModel):
 
 
 class AlertReference(BaseModel, extra="forbid"):
-    """Reference a successful sign-in in the simulated event stream."""
+    """Reference a successful sign-in in the local event stream."""
 
-    alert_id: NonBlank = Field(max_length=128, examples=["evt-00218"])
+    alert_id: NonBlank = Field(max_length=128)
 
 
 class User(BaseModel):
-    """A fictional account from the local user directory."""
+    """An account from the local user directory."""
 
     user: NonBlank
     username: NonBlank
@@ -150,8 +150,8 @@ class Alert(BaseModel):
     alert_id: NonBlank
     user: NonBlank
     time: str
-    country: str
-    device: str
+    country: str | None
+    device: str | None
 
 
 class Selection(BaseModel, extra="forbid", strict=True):
@@ -224,6 +224,7 @@ class DashboardAlert(Alert):
     score: int
     rules: list[str]
     investigated: bool
+    activity_label: str = ""
 
 
 class LoginActivity(BaseModel):
@@ -239,6 +240,11 @@ class Dashboard(BaseModel):
     alerts: list[DashboardAlert]
     activity: list[LoginActivity]
     completed: int
+    source: Literal["windows", "fixtures"] = "windows"
+    imported_at: AwareDatetime | None = None
+    truncated: bool = False
+    successes: int = 0
+    failures: int = 0
 
 
 class AuditRecord(BaseModel):

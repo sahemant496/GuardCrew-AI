@@ -1,30 +1,40 @@
 # GuardCrew AI
 
-GuardCrew AI aims to help a security operations center (SOC) investigate alerts
-and coordinate a response. **Only the Identity Agent is in scope today.** It
-reads fictional login events offline and explains which successful sign-ins
-deserve human review. It uses fixed Python rules and needs no external service.
+GuardCrew AI is a local six-agent Windows Security log reviewer. Keep the original Identity
+CLI and scoring engine compatible. The dashboard calls FastAPI, which runs the
+agents as synchronous Python functions. Keep real records and keys out of the repository. The application starts
+empty. Only a user-initiated Windows import may supply operational evidence.
 
 ## Architecture
 
-| Agent | Status | Responsibility |
-| --- | --- | --- |
-| Master | Planned | Coordinate investigations and combine reports from the other agents. |
-| Identity | Implemented | Review account activity and return evidence, review priority and a suggested next step. |
-| Endpoint | Planned | Check activity on a device around the time of the alert. |
-| Network | Planned | Check related network connections. |
-| Threat Intelligence | Planned | Compare observations with information about known threats. |
-| Response | Planned | Propose a response, obtain human approval for disruptive actions and verify the outcome. |
+| Agent | Responsibility |
+| --- | --- |
+| Master | Coordinate the investigation, check citations and combine the results. |
+| Identity | Review account activity and calculate the only numeric risk score. |
+| Endpoint | Compare login device IDs, OS and browser history. |
+| Network | Correlate the source IP with prior logins and recent failed attempts. |
+| Threat Intelligence | Report unavailable enrichment. Fictional feeds are test-only. |
+| Response | Keep Windows observations read-only. The response simulator is test-only. |
 
-Keep work focused on the Identity Agent. The other five roles describe the
-design for future work. There is no running Master Agent or automatic handoff.
+Keep orchestrated runs in `backend/agents/master_agent.py`. The original
+`analyze_case` function owns the Identity report. Store workflow traces separately
+using `backend/models/workflow.py`. Preserve reports created before workflows.
+Only join account details for verified stream events in the evidence window.
 
 ## Safety boundaries
 
-- Use only local, simulated data. Keep real logs, personal information,
-  credentials and live account connections out of the project. Keep the
-  investigation engine offline. The optional OpenAI brief below is the only
-  permitted external integration.
+- Use only authorized local Windows snapshots for the dashboard. Never
+  import records automatically or during testing. Use mock events in tests.
+  The backend reads the profile snapshot without running PowerShell.
+  Keep aliases, the alias key, SQLite and exports outside the repository.
+  Do not enable external intelligence, OpenAI or response commands for this source.
+- The importer reads only local Security 4624/4625 interactive events and
+  stores the minimal fields in `%LOCALAPPDATA%\\GuardCrewAI`. Missing input
+  is an empty dashboard. Invalid data must fail closed without demo fallback.
+  Account and source address aliases remain sensitive.
+- Use `backend/services/windows.py` for the Windows contract. Preserve null
+  source device, country and session. Skip unavailable comparisons and
+  MFA scoring, report evidence gaps and preserve the original failure rule.
 - Keep investigations read-only. Leave input cases unchanged. Return findings
   and recommendations only. Keep `actions_taken` empty, even for `HIGH` alerts.
 - Any future disruptive action, such as disabling an account, revoking a
@@ -32,7 +42,7 @@ design for future work. There is no running Master Agent or automatic handoff.
   action and target. A score cannot grant approval. Keep execution and
   verification separate from investigation.
 
-## Follow one investigation
+## Follow a standalone regression case
 
 1. Open `cases/suspicious.json`. Each case stands alone. The `login` object is
    the successful sign-in under review. The `events` list supplies context.
@@ -49,7 +59,7 @@ design for future work. There is no running Master Agent or automatic handoff.
 
 For a single successful login, `investigate_alert` accepts a dictionary or
 stored event ID. Use `backend/services/event_store.py` for read-only lookup
-in the synthetic stream. `GET /investigate/{alert_id}`, `--alert-id` and
+in the active stream. Test inputs are injected only by the test harness. `GET /investigate/{alert_id}`, `--alert-id` and
 `POST /investigate` with only `login` use this path. A supplied `events` list,
 including an empty one, stays independent of the stream.
 
@@ -75,7 +85,7 @@ The score sets review priority. It cannot tell you the probability of a
 break-in or prove a login is safe. For example, `normal.json` and
 `first_login.json` both score zero. Only the first has history to compare.
 
-## Report for the future Master Agent
+## Identity report for the Master Agent
 
 Keep `investigate(case)` callable directly. It returns one Python dictionary
 (a set of named values). The command-line option `--json` prints a list of
@@ -94,7 +104,8 @@ reports, even for one case.
 ## Local API storage
 
 - Keep the analysis functions and CLI deterministic. Only `POST /investigate`
-  creates a saved report. It accepts an `alert_id`, a login alone or a complete case.
+  creates a saved report. Accept only an imported `alert_id` for Windows.
+  Legacy tests may submit a login alone or a complete case.
 - Use `backend/services/report_store.py` for SQLite. Commit each report and
   its creation audit together. Retain the UUID in `report_id`, the UTC
   `investigated_at` time and the supporting `evidence_events`. Never modify
@@ -104,18 +115,30 @@ reports, even for one case.
 
 - Preserve sessionless MFA evidence as `evidence.unlinked_mfa_ids` without
   assigning points. In saved reports distinguish `evidence_source` values
-  `stream`, `case` and legacy `unknown`. Only verified stream lookups may
+  `windows`, test `stream`, `case` and legacy `unknown`. Only verified source lookups may
   clear pending alerts or use matching directory details. Keep audit pages
   stable using the first page's highest ID as `through_id`.
 
-## Optional analyst brief
+## Workflow and isolated response tests
+
+- `GET /workflows/preview/{alert_id}` runs all agents offline without saving a
+  workflow. Keep the Identity-only preview and command line compatible.
+- Save new workflows in the report creation transaction. Keep scores and
+  `actions_taken` immutable when processing a proposal.
+- Only the simulator can change response state. Require explicit human input
+  for each approve, reject, execute and verify request, bound to one report,
+  action and session. Never automate these operations on the local workspace.
+  Use disposable databases for transition tests. Serialize changes in SQLite
+  and commit each with its audit. Verification must read the simulated session.
+- Keep the operator alias fictional. It is a local label without authentication.
+
+## Offline Windows brief and optional provider regression tests
 
 - Only `POST /investigate` calls `backend/services/analyst.py` after scoring.
   Save `analyst_brief` with the report. Keep older snapshots readable with a
   null brief. Reads, previews, the CLI and the risk engine stay offline.
-- Keep the default offline. For explicit opt-in, use the backend command in
-  README with `--env-file .env`. Require both `GUARDCREW_LLM_ENABLED=true`
-  and `OPENAI_API_KEY`. Keep keys out of the frontend, logs, reports and Git.
+- Force the Windows brief offline regardless of environment settings.
+  Mock all legacy provider tests. Keep keys out of frontend, logs, reports and Git.
 - Send only counts, status, predefined choices, signal names and temporary
   event labels. Validate the structured plan, correlations and exact IDs per
   signal before rendering approved wording. Preserve scores, findings and
@@ -127,8 +150,7 @@ reports, even for one case.
 ## Development and testing
 
 The React, Vite and Tailwind dashboard lives in `frontend/`. Use the Vite
-proxy on `127.0.0.1:5173` for local FastAPI requests. Keep simulation mode
-visible. Use backend previews and report evidence for risk and findings.
+proxy on `127.0.0.1:5173` for local FastAPI requests. Show Windows read-only mode and snapshot time. Label isolated test simulations. Use backend previews and report evidence for risk and findings.
 Keep dashboard reads separate from the explicit Investigate action. Run
 `npm --prefix frontend test` and `npm --prefix frontend run build` after UI changes.
 Then run `.\.venv\Scripts\python.exe -m backend.tests.browser_check` with
@@ -143,15 +165,14 @@ only to `127.0.0.1`. Run these commands from the project root in PowerShell.
 .\.venv\Scripts\python.exe -m unittest -v
 .\.venv\Scripts\python.exe identity_agent.py
 .\.venv\Scripts\python.exe identity_agent.py cases/suspicious.json --json
-.\.venv\Scripts\python.exe identity_agent.py --alert-id evt-00218 --json
+.\.venv\Scripts\python.exe -m backend.tests.browser_check
 ```
 
-The commands run all tests, summarize the original cases and show full
-reports for a supplied case and a stored alert. See `README.md` for the walkthrough.
+These commands run tests, preview the latest imported success if present, show a standalone case and check the built frontend. See README.md for setup.
 
 - Keep the original four files in `cases/` unchanged. Use a fresh copy in
   memory or a separate fictional case for experiments.
-- Rebuild `backend/data/synthetic/` with `python -m backend.data.generate_dataset`
+- Rebuild `backend/tests/fixtures/synthetic/` with `python -m backend.data.generate_dataset`
   using the virtual environment. Keep documentation-only IPs and the fixed
   seed. Only tests may load `backend/tests/fixtures/expected_scenarios.json`.
   Keep labels and expected outcomes out of the evidence and agent inputs.

@@ -1,0 +1,736 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GuardCrew AI | Identity review</title>
+<style>
+*{box-sizing:border-box}body{background:#121315;color:#e3e2e4;font:15px/1.55 system-ui;margin:0}main{max-width:1000px;margin:auto;padding:32px 4vw 72px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding-bottom:18px;border-bottom:1px solid #524435;color:#ffb95b;font-weight:600}
+h1{margin:24px 0 6px;font-size:clamp(24px,4vw,36px)}h2{font-size:18px;margin:30px 0 12px}p{margin:6px 0 10px}a{color:#ffb95b}code,pre{font:13px/1.65 Consolas,monospace;overflow-wrap:anywhere}small,code{color:#d7c3af}
+details{background:#1f2022;border:1px solid #52443580;border-radius:6px;margin:8px 0}summary{cursor:pointer;padding:14px}summary:hover{background:#292a2c}summary .row{margin-top:4px}.body{padding:5px 16px 16px}article{background:#121315;padding:12px;margin:8px 0;border-radius:4px}
+.HIGH{color:#ffb4ab}.LOW,header span{color:#5cdda8}.MEDIUM,.INSUFFICIENT_HISTORY,article b{color:#ffb95b}pre{white-space:pre-wrap;padding:14px;background:#0d0e10}small{display:block}strong{font-variant-numeric:tabular-nums}footer{margin-top:32px;border-top:1px solid #524435;padding:14px 0}
+</style><main><header>GuardCrew AI / Identity Agent<span>SIMULATION MODE</span></header>
+<h1>Investigation reports</h1>
+<p>11 fictional logins &middot; 0 approvals &middot; 0 account actions</p>
+<p>Score review ki priority batata hai. 100 points bhi account compromise ka proof nahi hai. Har report kholkar reason, event IDs aur agla step dekh sakte hain.</p>
+<a href="identity-simulation.json">Full JSON reports</a><h2>Local cases</h2><details id="A" open><summary><b>Normal login</b>
+    <div class="row"><code>A &middot; demo-01</code><strong class="LOW">0/100 &middot; LOW</strong></div></summary>
+    <div class="body"><small>2026-12-26T10:00:00+05:30 &middot; IN &middot; laptop-01 &middot; session-A</small>
+    <p>30 din mein 3 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><p>Koi scoring rule trigger nahi hua.</p><p><b>Suggested review</b> &middot; Record the findings for correlation with other signals.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; normal.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;A&quot;,
+  &quot;user&quot;: &quot;demo-01&quot;,
+  &quot;session&quot;: &quot;session-A&quot;,
+  &quot;country&quot;: &quot;IN&quot;,
+  &quot;device&quot;: &quot;laptop-01&quot;,
+  &quot;time&quot;: &quot;2026-12-26T10:00:00+05:30&quot;,
+  &quot;priority&quot;: &quot;LOW&quot;,
+  &quot;score&quot;: 0,
+  &quot;risk_level&quot;: &quot;LOW&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 3,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;past-1&quot;,
+      &quot;past-2&quot;,
+      &quot;past-3&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Record the findings for correlation with other signals.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="B" open><summary><b>Repeated failures</b>
+    <div class="row"><code>B &middot; demo-01</code><strong class="MEDIUM">25/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-26T10:00:00+05:30 &middot; IN &middot; laptop-01 &middot; session-B</small>
+    <p>30 din mein 3 previous successful logins. Login se pehle 10 minutes mein 5 failures.</p><article><b>+25 &middot; recent_failures</b><p>5 failed logins in the preceding 10 minutes.</p><code>fail-55, fail-56, fail-57, fail-58, fail-59</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; retries.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;B&quot;,
+  &quot;user&quot;: &quot;demo-01&quot;,
+  &quot;session&quot;: &quot;session-B&quot;,
+  &quot;country&quot;: &quot;IN&quot;,
+  &quot;device&quot;: &quot;laptop-01&quot;,
+  &quot;time&quot;: &quot;2026-12-26T10:00:00+05:30&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 25,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 3,
+  &quot;recent_failures&quot;: 5,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;past-1&quot;,
+      &quot;past-2&quot;,
+      &quot;past-3&quot;
+    ],
+    &quot;failure_ids&quot;: [
+      &quot;fail-55&quot;,
+      &quot;fail-56&quot;,
+      &quot;fail-57&quot;,
+      &quot;fail-58&quot;,
+      &quot;fail-59&quot;
+    ],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;recent_failures&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;5 failed logins in the preceding 10 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;fail-55&quot;,
+        &quot;fail-56&quot;,
+        &quot;fail-57&quot;,
+        &quot;fail-58&quot;,
+        &quot;fail-59&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="C" open><summary><b>Suspicious login</b>
+    <div class="row"><code>C &middot; demo-01</code><strong class="HIGH">100/100 &middot; HIGH</strong></div></summary>
+    <div class="body"><small>2026-12-26T10:00:00+05:30 &middot; SG &middot; phone-02 &middot; session-C</small>
+    <p>30 din mein 3 previous successful logins. Login se pehle 10 minutes mein 5 failures.</p><article><b>+30 &middot; new_country</b><p>Country SG differs from prior values [&#x27;IN&#x27;].</p><code>C, past-1, past-2, past-3</code></article><article><b>+25 &middot; new_device</b><p>Device phone-02 differs from prior values [&#x27;laptop-01&#x27;].</p><code>C, past-1, past-2, past-3</code></article><article><b>+25 &middot; recent_failures</b><p>5 failed logins in the preceding 10 minutes.</p><code>fail-55, fail-56, fail-57, fail-58, fail-59</code></article><article><b>+20 &middot; mfa_method_added</b><p>An MFA method was added in this session within 15 minutes.</p><code>change-1</code></article><p><b>Suggested review</b> &middot; Ask an analyst to verify the session and request endpoint evidence.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; suspicious.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;C&quot;,
+  &quot;user&quot;: &quot;demo-01&quot;,
+  &quot;session&quot;: &quot;session-C&quot;,
+  &quot;country&quot;: &quot;SG&quot;,
+  &quot;device&quot;: &quot;phone-02&quot;,
+  &quot;time&quot;: &quot;2026-12-26T10:00:00+05:30&quot;,
+  &quot;priority&quot;: &quot;HIGH&quot;,
+  &quot;score&quot;: 100,
+  &quot;risk_level&quot;: &quot;HIGH&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 3,
+  &quot;recent_failures&quot;: 5,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;past-1&quot;,
+      &quot;past-2&quot;,
+      &quot;past-3&quot;
+    ],
+    &quot;failure_ids&quot;: [
+      &quot;fail-55&quot;,
+      &quot;fail-56&quot;,
+      &quot;fail-57&quot;,
+      &quot;fail-58&quot;,
+      &quot;fail-59&quot;
+    ],
+    &quot;mfa_change_ids&quot;: [
+      &quot;change-1&quot;
+    ],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;new_country&quot;,
+      &quot;points&quot;: 30,
+      &quot;reason&quot;: &quot;Country SG differs from prior values [&#x27;IN&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;C&quot;,
+        &quot;past-1&quot;,
+        &quot;past-2&quot;,
+        &quot;past-3&quot;
+      ]
+    },
+    {
+      &quot;rule&quot;: &quot;new_device&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;Device phone-02 differs from prior values [&#x27;laptop-01&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;C&quot;,
+        &quot;past-1&quot;,
+        &quot;past-2&quot;,
+        &quot;past-3&quot;
+      ]
+    },
+    {
+      &quot;rule&quot;: &quot;recent_failures&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;5 failed logins in the preceding 10 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;fail-55&quot;,
+        &quot;fail-56&quot;,
+        &quot;fail-57&quot;,
+        &quot;fail-58&quot;,
+        &quot;fail-59&quot;
+      ]
+    },
+    {
+      &quot;rule&quot;: &quot;mfa_method_added&quot;,
+      &quot;points&quot;: 20,
+      &quot;reason&quot;: &quot;An MFA method was added in this session within 15 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;change-1&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Ask an analyst to verify the session and request endpoint evidence.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="D" ><summary><b>First login</b>
+    <div class="row"><code>D &middot; demo-01</code><strong class="INSUFFICIENT_HISTORY">0/100 &middot; INSUFFICIENT_HISTORY</strong></div></summary>
+    <div class="body"><small>2026-12-26T10:00:00+05:30 &middot; IN &middot; laptop-01 &middot; session-D</small>
+    <p>30 din mein 0 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><p>Koi scoring rule trigger nahi hua.</p><p class="MEDIUM">No prior country for comparison.</p><p class="MEDIUM">No prior device for comparison.</p><p><b>Suggested review</b> &middot; Request more sign-in history and review any findings.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; first_login.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;D&quot;,
+  &quot;user&quot;: &quot;demo-01&quot;,
+  &quot;session&quot;: &quot;session-D&quot;,
+  &quot;country&quot;: &quot;IN&quot;,
+  &quot;device&quot;: &quot;laptop-01&quot;,
+  &quot;time&quot;: &quot;2026-12-26T10:00:00+05:30&quot;,
+  &quot;priority&quot;: &quot;INSUFFICIENT_HISTORY&quot;,
+  &quot;score&quot;: 0,
+  &quot;risk_level&quot;: &quot;LOW&quot;,
+  &quot;history_status&quot;: &quot;INSUFFICIENT_HISTORY&quot;,
+  &quot;history_count&quot;: 0,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [],
+  &quot;gaps&quot;: [
+    &quot;No prior country for comparison.&quot;,
+    &quot;No prior device for comparison.&quot;
+  ],
+  &quot;next_step&quot;: &quot;Request more sign-in history and review any findings.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><h2>Synthetic stream</h2><details id="evt-00030" ><summary><b>Routine sign-in</b>
+    <div class="row"><code>evt-00030 &middot; usr-001</code><strong class="LOW">0/100 &middot; LOW</strong></div></summary>
+    <div class="body"><small>2026-12-28T15:27:15+05:30 &middot; IN &middot; dev-0001 &middot; session-0028</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><p>Koi scoring rule trigger nahi hua.</p><p><b>Suggested review</b> &middot; Record the findings for correlation with other signals.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00030.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00030&quot;,
+  &quot;user&quot;: &quot;usr-001&quot;,
+  &quot;session&quot;: &quot;session-0028&quot;,
+  &quot;country&quot;: &quot;IN&quot;,
+  &quot;device&quot;: &quot;dev-0001&quot;,
+  &quot;time&quot;: &quot;2026-12-28T15:27:15+05:30&quot;,
+  &quot;priority&quot;: &quot;LOW&quot;,
+  &quot;score&quot;: 0,
+  &quot;risk_level&quot;: &quot;LOW&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00001&quot;,
+      &quot;evt-00002&quot;,
+      &quot;evt-00003&quot;,
+      &quot;evt-00004&quot;,
+      &quot;evt-00005&quot;,
+      &quot;evt-00006&quot;,
+      &quot;evt-00007&quot;,
+      &quot;evt-00008&quot;,
+      &quot;evt-00009&quot;,
+      &quot;evt-00010&quot;,
+      &quot;evt-00011&quot;,
+      &quot;evt-00013&quot;,
+      &quot;evt-00014&quot;,
+      &quot;evt-00015&quot;,
+      &quot;evt-00017&quot;,
+      &quot;evt-00018&quot;,
+      &quot;evt-00019&quot;,
+      &quot;evt-00020&quot;,
+      &quot;evt-00021&quot;,
+      &quot;evt-00022&quot;,
+      &quot;evt-00023&quot;,
+      &quot;evt-00024&quot;,
+      &quot;evt-00025&quot;,
+      &quot;evt-00026&quot;,
+      &quot;evt-00027&quot;,
+      &quot;evt-00028&quot;,
+      &quot;evt-00029&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Record the findings for correlation with other signals.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="evt-00122" ><summary><b>New country</b>
+    <div class="row"><code>evt-00122 &middot; usr-004</code><strong class="MEDIUM">30/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-28T11:48:49+09:00 &middot; JP &middot; dev-0010 &middot; session-0112</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><article><b>+30 &middot; new_country</b><p>Country JP differs from prior values [&#x27;CA&#x27;].</p><code>evt-00122, evt-00093, evt-00094, evt-00095, evt-00096, evt-00097, evt-00098, evt-00099, evt-00100, evt-00101, evt-00102, evt-00103, evt-00104, evt-00106, evt-00107, evt-00108, evt-00109, evt-00111, evt-00112, evt-00113, evt-00114, evt-00115, evt-00116, evt-00117, evt-00118, evt-00119, evt-00120, evt-00121</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00122.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00122&quot;,
+  &quot;user&quot;: &quot;usr-004&quot;,
+  &quot;session&quot;: &quot;session-0112&quot;,
+  &quot;country&quot;: &quot;JP&quot;,
+  &quot;device&quot;: &quot;dev-0010&quot;,
+  &quot;time&quot;: &quot;2026-12-28T11:48:49+09:00&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 30,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00093&quot;,
+      &quot;evt-00094&quot;,
+      &quot;evt-00095&quot;,
+      &quot;evt-00096&quot;,
+      &quot;evt-00097&quot;,
+      &quot;evt-00098&quot;,
+      &quot;evt-00099&quot;,
+      &quot;evt-00100&quot;,
+      &quot;evt-00101&quot;,
+      &quot;evt-00102&quot;,
+      &quot;evt-00103&quot;,
+      &quot;evt-00104&quot;,
+      &quot;evt-00106&quot;,
+      &quot;evt-00107&quot;,
+      &quot;evt-00108&quot;,
+      &quot;evt-00109&quot;,
+      &quot;evt-00111&quot;,
+      &quot;evt-00112&quot;,
+      &quot;evt-00113&quot;,
+      &quot;evt-00114&quot;,
+      &quot;evt-00115&quot;,
+      &quot;evt-00116&quot;,
+      &quot;evt-00117&quot;,
+      &quot;evt-00118&quot;,
+      &quot;evt-00119&quot;,
+      &quot;evt-00120&quot;,
+      &quot;evt-00121&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;new_country&quot;,
+      &quot;points&quot;: 30,
+      &quot;reason&quot;: &quot;Country JP differs from prior values [&#x27;CA&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;evt-00122&quot;,
+        &quot;evt-00093&quot;,
+        &quot;evt-00094&quot;,
+        &quot;evt-00095&quot;,
+        &quot;evt-00096&quot;,
+        &quot;evt-00097&quot;,
+        &quot;evt-00098&quot;,
+        &quot;evt-00099&quot;,
+        &quot;evt-00100&quot;,
+        &quot;evt-00101&quot;,
+        &quot;evt-00102&quot;,
+        &quot;evt-00103&quot;,
+        &quot;evt-00104&quot;,
+        &quot;evt-00106&quot;,
+        &quot;evt-00107&quot;,
+        &quot;evt-00108&quot;,
+        &quot;evt-00109&quot;,
+        &quot;evt-00111&quot;,
+        &quot;evt-00112&quot;,
+        &quot;evt-00113&quot;,
+        &quot;evt-00114&quot;,
+        &quot;evt-00115&quot;,
+        &quot;evt-00116&quot;,
+        &quot;evt-00117&quot;,
+        &quot;evt-00118&quot;,
+        &quot;evt-00119&quot;,
+        &quot;evt-00120&quot;,
+        &quot;evt-00121&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="evt-00218" ><summary><b>Six failed attempts</b>
+    <div class="row"><code>evt-00218 &middot; usr-007</code><strong class="MEDIUM">25/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-28T12:40:35+00:00 &middot; GB &middot; dev-0019 &middot; session-0196</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 6 failures.</p><article><b>+25 &middot; recent_failures</b><p>6 failed logins in the preceding 10 minutes.</p><code>evt-00212, evt-00213, evt-00214, evt-00215, evt-00216, evt-00217</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00218.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00218&quot;,
+  &quot;user&quot;: &quot;usr-007&quot;,
+  &quot;session&quot;: &quot;session-0196&quot;,
+  &quot;country&quot;: &quot;GB&quot;,
+  &quot;device&quot;: &quot;dev-0019&quot;,
+  &quot;time&quot;: &quot;2026-12-28T12:40:35+00:00&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 25,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 6,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00185&quot;,
+      &quot;evt-00186&quot;,
+      &quot;evt-00187&quot;,
+      &quot;evt-00188&quot;,
+      &quot;evt-00189&quot;,
+      &quot;evt-00190&quot;,
+      &quot;evt-00191&quot;,
+      &quot;evt-00192&quot;,
+      &quot;evt-00193&quot;,
+      &quot;evt-00194&quot;,
+      &quot;evt-00195&quot;,
+      &quot;evt-00196&quot;,
+      &quot;evt-00197&quot;,
+      &quot;evt-00198&quot;,
+      &quot;evt-00199&quot;,
+      &quot;evt-00200&quot;,
+      &quot;evt-00201&quot;,
+      &quot;evt-00202&quot;,
+      &quot;evt-00203&quot;,
+      &quot;evt-00204&quot;,
+      &quot;evt-00205&quot;,
+      &quot;evt-00206&quot;,
+      &quot;evt-00207&quot;,
+      &quot;evt-00208&quot;,
+      &quot;evt-00209&quot;,
+      &quot;evt-00210&quot;,
+      &quot;evt-00211&quot;
+    ],
+    &quot;failure_ids&quot;: [
+      &quot;evt-00212&quot;,
+      &quot;evt-00213&quot;,
+      &quot;evt-00214&quot;,
+      &quot;evt-00215&quot;,
+      &quot;evt-00216&quot;,
+      &quot;evt-00217&quot;
+    ],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;recent_failures&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;6 failed logins in the preceding 10 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;evt-00212&quot;,
+        &quot;evt-00213&quot;,
+        &quot;evt-00214&quot;,
+        &quot;evt-00215&quot;,
+        &quot;evt-00216&quot;,
+        &quot;evt-00217&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="evt-00306" ><summary><b>New device</b>
+    <div class="row"><code>evt-00306 &middot; usr-010</code><strong class="MEDIUM">25/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-28T13:11:57+08:00 &middot; SG &middot; dev-0030 &middot; session-0280</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><article><b>+25 &middot; new_device</b><p>Device dev-0030 differs from prior values [&#x27;dev-0028&#x27;, &#x27;dev-0029&#x27;].</p><code>evt-00306, evt-00277, evt-00278, evt-00279, evt-00280, evt-00281, evt-00282, evt-00283, evt-00284, evt-00285, evt-00286, evt-00287, evt-00289, evt-00290, evt-00291, evt-00292, evt-00293, evt-00294, evt-00295, evt-00296, evt-00297, evt-00298, evt-00299, evt-00300, evt-00301, evt-00302, evt-00304, evt-00305</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00306.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00306&quot;,
+  &quot;user&quot;: &quot;usr-010&quot;,
+  &quot;session&quot;: &quot;session-0280&quot;,
+  &quot;country&quot;: &quot;SG&quot;,
+  &quot;device&quot;: &quot;dev-0030&quot;,
+  &quot;time&quot;: &quot;2026-12-28T13:11:57+08:00&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 25,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00277&quot;,
+      &quot;evt-00278&quot;,
+      &quot;evt-00279&quot;,
+      &quot;evt-00280&quot;,
+      &quot;evt-00281&quot;,
+      &quot;evt-00282&quot;,
+      &quot;evt-00283&quot;,
+      &quot;evt-00284&quot;,
+      &quot;evt-00285&quot;,
+      &quot;evt-00286&quot;,
+      &quot;evt-00287&quot;,
+      &quot;evt-00289&quot;,
+      &quot;evt-00290&quot;,
+      &quot;evt-00291&quot;,
+      &quot;evt-00292&quot;,
+      &quot;evt-00293&quot;,
+      &quot;evt-00294&quot;,
+      &quot;evt-00295&quot;,
+      &quot;evt-00296&quot;,
+      &quot;evt-00297&quot;,
+      &quot;evt-00298&quot;,
+      &quot;evt-00299&quot;,
+      &quot;evt-00300&quot;,
+      &quot;evt-00301&quot;,
+      &quot;evt-00302&quot;,
+      &quot;evt-00304&quot;,
+      &quot;evt-00305&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;new_device&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;Device dev-0030 differs from prior values [&#x27;dev-0028&#x27;, &#x27;dev-0029&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;evt-00306&quot;,
+        &quot;evt-00277&quot;,
+        &quot;evt-00278&quot;,
+        &quot;evt-00279&quot;,
+        &quot;evt-00280&quot;,
+        &quot;evt-00281&quot;,
+        &quot;evt-00282&quot;,
+        &quot;evt-00283&quot;,
+        &quot;evt-00284&quot;,
+        &quot;evt-00285&quot;,
+        &quot;evt-00286&quot;,
+        &quot;evt-00287&quot;,
+        &quot;evt-00289&quot;,
+        &quot;evt-00290&quot;,
+        &quot;evt-00291&quot;,
+        &quot;evt-00292&quot;,
+        &quot;evt-00293&quot;,
+        &quot;evt-00294&quot;,
+        &quot;evt-00295&quot;,
+        &quot;evt-00296&quot;,
+        &quot;evt-00297&quot;,
+        &quot;evt-00298&quot;,
+        &quot;evt-00299&quot;,
+        &quot;evt-00300&quot;,
+        &quot;evt-00301&quot;,
+        &quot;evt-00302&quot;,
+        &quot;evt-00304&quot;,
+        &quot;evt-00305&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="evt-00396" ><summary><b>MFA method added</b>
+    <div class="row"><code>evt-00396 &middot; usr-013</code><strong class="LOW">20/100 &middot; LOW</strong></div></summary>
+    <div class="body"><small>2026-12-28T10:27:04+09:00 &middot; JP &middot; dev-0037 &middot; session-0364</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><article><b>+20 &middot; mfa_method_added</b><p>An MFA method was added in this session within 15 minutes.</p><code>evt-00397</code></article><p><b>Suggested review</b> &middot; Record the findings for correlation with other signals.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00396.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00396&quot;,
+  &quot;user&quot;: &quot;usr-013&quot;,
+  &quot;session&quot;: &quot;session-0364&quot;,
+  &quot;country&quot;: &quot;JP&quot;,
+  &quot;device&quot;: &quot;dev-0037&quot;,
+  &quot;time&quot;: &quot;2026-12-28T10:27:04+09:00&quot;,
+  &quot;priority&quot;: &quot;LOW&quot;,
+  &quot;score&quot;: 20,
+  &quot;risk_level&quot;: &quot;LOW&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00368&quot;,
+      &quot;evt-00369&quot;,
+      &quot;evt-00370&quot;,
+      &quot;evt-00371&quot;,
+      &quot;evt-00373&quot;,
+      &quot;evt-00374&quot;,
+      &quot;evt-00375&quot;,
+      &quot;evt-00376&quot;,
+      &quot;evt-00377&quot;,
+      &quot;evt-00378&quot;,
+      &quot;evt-00379&quot;,
+      &quot;evt-00380&quot;,
+      &quot;evt-00381&quot;,
+      &quot;evt-00382&quot;,
+      &quot;evt-00383&quot;,
+      &quot;evt-00384&quot;,
+      &quot;evt-00385&quot;,
+      &quot;evt-00386&quot;,
+      &quot;evt-00387&quot;,
+      &quot;evt-00388&quot;,
+      &quot;evt-00389&quot;,
+      &quot;evt-00390&quot;,
+      &quot;evt-00391&quot;,
+      &quot;evt-00392&quot;,
+      &quot;evt-00393&quot;,
+      &quot;evt-00394&quot;,
+      &quot;evt-00395&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [
+      &quot;evt-00397&quot;
+    ],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;mfa_method_added&quot;,
+      &quot;points&quot;: 20,
+      &quot;reason&quot;: &quot;An MFA method was added in this session within 15 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;evt-00397&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Record the findings for correlation with other signals.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><details id="evt-00489" ><summary><b>Travel example</b>
+    <div class="row"><code>evt-00489 &middot; usr-016</code><strong class="MEDIUM">30/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-28T13:53:31+08:00 &middot; SG &middot; dev-0046 &middot; session-0448</small>
+    <p>30 din mein 27 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><article><b>+30 &middot; new_country</b><p>Country SG differs from prior values [&#x27;AU&#x27;].</p><code>evt-00489, evt-00460, evt-00461, evt-00462, evt-00463, evt-00464, evt-00465, evt-00466, evt-00467, evt-00468, evt-00469, evt-00471, evt-00472, evt-00473, evt-00474, evt-00475, evt-00476, evt-00477, evt-00478, evt-00479, evt-00480, evt-00481, evt-00482, evt-00483, evt-00484, evt-00485, evt-00487, evt-00488</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; evt-00489.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;evt-00489&quot;,
+  &quot;user&quot;: &quot;usr-016&quot;,
+  &quot;session&quot;: &quot;session-0448&quot;,
+  &quot;country&quot;: &quot;SG&quot;,
+  &quot;device&quot;: &quot;dev-0046&quot;,
+  &quot;time&quot;: &quot;2026-12-28T13:53:31+08:00&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 30,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 27,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;evt-00460&quot;,
+      &quot;evt-00461&quot;,
+      &quot;evt-00462&quot;,
+      &quot;evt-00463&quot;,
+      &quot;evt-00464&quot;,
+      &quot;evt-00465&quot;,
+      &quot;evt-00466&quot;,
+      &quot;evt-00467&quot;,
+      &quot;evt-00468&quot;,
+      &quot;evt-00469&quot;,
+      &quot;evt-00471&quot;,
+      &quot;evt-00472&quot;,
+      &quot;evt-00473&quot;,
+      &quot;evt-00474&quot;,
+      &quot;evt-00475&quot;,
+      &quot;evt-00476&quot;,
+      &quot;evt-00477&quot;,
+      &quot;evt-00478&quot;,
+      &quot;evt-00479&quot;,
+      &quot;evt-00480&quot;,
+      &quot;evt-00481&quot;,
+      &quot;evt-00482&quot;,
+      &quot;evt-00483&quot;,
+      &quot;evt-00484&quot;,
+      &quot;evt-00485&quot;,
+      &quot;evt-00487&quot;,
+      &quot;evt-00488&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;new_country&quot;,
+      &quot;points&quot;: 30,
+      &quot;reason&quot;: &quot;Country SG differs from prior values [&#x27;AU&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;evt-00489&quot;,
+        &quot;evt-00460&quot;,
+        &quot;evt-00461&quot;,
+        &quot;evt-00462&quot;,
+        &quot;evt-00463&quot;,
+        &quot;evt-00464&quot;,
+        &quot;evt-00465&quot;,
+        &quot;evt-00466&quot;,
+        &quot;evt-00467&quot;,
+        &quot;evt-00468&quot;,
+        &quot;evt-00469&quot;,
+        &quot;evt-00471&quot;,
+        &quot;evt-00472&quot;,
+        &quot;evt-00473&quot;,
+        &quot;evt-00474&quot;,
+        &quot;evt-00475&quot;,
+        &quot;evt-00476&quot;,
+        &quot;evt-00477&quot;,
+        &quot;evt-00478&quot;,
+        &quot;evt-00479&quot;,
+        &quot;evt-00480&quot;,
+        &quot;evt-00481&quot;,
+        &quot;evt-00482&quot;,
+        &quot;evt-00483&quot;,
+        &quot;evt-00484&quot;,
+        &quot;evt-00485&quot;,
+        &quot;evt-00487&quot;,
+        &quot;evt-00488&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><h2>FastAPI example input</h2><details id="demo-login" ><summary><b>API demo</b>
+    <div class="row"><code>demo-login &middot; demo-02</code><strong class="MEDIUM">45/100 &middot; MEDIUM</strong></div></summary>
+    <div class="body"><small>2026-12-26T10:00:00+05:30 &middot; IN &middot; phone-02 &middot; demo-session</small>
+    <p>30 din mein 1 previous successful logins. Login se pehle 10 minutes mein 0 failures.</p><article><b>+25 &middot; new_device</b><p>Device phone-02 differs from prior values [&#x27;laptop-01&#x27;].</p><code>demo-login, demo-history</code></article><article><b>+20 &middot; mfa_method_added</b><p>An MFA method was added in this session within 15 minutes.</p><code>demo-mfa</code></article><p><b>Suggested review</b> &middot; Check the flagged events with the user and review sign-in context.</p><code>actions_taken = []</code>
+    <details><summary>Full JSON &middot; mock_logs.json</summary><pre>{
+  &quot;agent&quot;: &quot;Identity Agent&quot;,
+  &quot;alert_id&quot;: &quot;demo-login&quot;,
+  &quot;user&quot;: &quot;demo-02&quot;,
+  &quot;session&quot;: &quot;demo-session&quot;,
+  &quot;country&quot;: &quot;IN&quot;,
+  &quot;device&quot;: &quot;phone-02&quot;,
+  &quot;time&quot;: &quot;2026-12-26T10:00:00+05:30&quot;,
+  &quot;priority&quot;: &quot;MEDIUM&quot;,
+  &quot;score&quot;: 45,
+  &quot;risk_level&quot;: &quot;MEDIUM&quot;,
+  &quot;history_status&quot;: &quot;SUFFICIENT&quot;,
+  &quot;history_count&quot;: 1,
+  &quot;recent_failures&quot;: 0,
+  &quot;evidence&quot;: {
+    &quot;history_ids&quot;: [
+      &quot;demo-history&quot;
+    ],
+    &quot;failure_ids&quot;: [],
+    &quot;mfa_change_ids&quot;: [
+      &quot;demo-mfa&quot;
+    ],
+    &quot;unlinked_mfa_ids&quot;: []
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;rule&quot;: &quot;new_device&quot;,
+      &quot;points&quot;: 25,
+      &quot;reason&quot;: &quot;Device phone-02 differs from prior values [&#x27;laptop-01&#x27;].&quot;,
+      &quot;event_ids&quot;: [
+        &quot;demo-login&quot;,
+        &quot;demo-history&quot;
+      ]
+    },
+    {
+      &quot;rule&quot;: &quot;mfa_method_added&quot;,
+      &quot;points&quot;: 20,
+      &quot;reason&quot;: &quot;An MFA method was added in this session within 15 minutes.&quot;,
+      &quot;event_ids&quot;: [
+        &quot;demo-mfa&quot;
+      ]
+    }
+  ],
+  &quot;gaps&quot;: [],
+  &quot;next_step&quot;: &quot;Check the flagged events with the user and review sign-in context.&quot;,
+  &quot;actions_taken&quot;: []
+}</pre></details></div></details><footer>Offline Python reports &middot; Master Agent handoff pending implementation &middot; No response approved</footer></main></html>

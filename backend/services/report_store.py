@@ -8,11 +8,15 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
+from backend.agents.response_agent import transition
+from backend.models.workflow import Command, Operation, Workflow
 from backend.models.schemas import (
     AnalystBrief, AuditRecord, Case, EvidenceSource, Report, ReportSummary, SavedReport,
 )
 
-DATABASE = Path(__file__).resolve().parents[1] / "data" / "guardcrew.sqlite3"
+from backend.services.windows import ROOT
+
+DATABASE = ROOT / "windows.sqlite3"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS reports (
@@ -21,6 +25,15 @@ CREATE TABLE IF NOT EXISTS reports (
     payload TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reports_by_time ON reports(investigated_at DESC);
+CREATE TABLE IF NOT EXISTS workflows (
+    report_id TEXT PRIMARY KEY REFERENCES reports(report_id),
+    payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS simulated_sessions (
+    report_id TEXT PRIMARY KEY REFERENCES workflows(report_id),
+    session TEXT NOT NULL,
+    reauth INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     recorded_at TEXT NOT NULL,
@@ -46,7 +59,9 @@ class ReportStore:
     @contextmanager
     def connection(self):
         """Create missing tables and commit successful writes or roll back on error."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path, timeout=5)) as db:
+            db.execute("PRAGMA foreign_keys = ON")
             db.executescript(SCHEMA)
             with db:
                 yield db
@@ -57,7 +72,7 @@ class ReportStore:
             db.execute("SELECT report_id FROM reports LIMIT 1").fetchone()
 
     def save(self, case: Case, report: Report, brief: AnalystBrief | None = None,
-             *, evidence_source: EvidenceSource = "case") -> SavedReport:
+             *, evidence_source: EvidenceSource = "case", workflow: Workflow | None = None) -> SavedReport:
         """Commit the report and creation audit together, excluding unrelated events."""
         evidence = report.evidence
         ids = set(evidence.history_ids + evidence.failure_ids + evidence.mfa_change_ids
@@ -75,8 +90,63 @@ class ReportStore:
                 "INSERT INTO reports (report_id, investigated_at, payload) VALUES (?, ?, ?)",
                 (str(saved.report_id), saved.investigated_at.isoformat(), saved.model_dump_json()),
             )
+            if workflow:
+                snapshot = workflow.model_copy(update={"report_id": saved.report_id})
+                db.execute("INSERT INTO workflows VALUES (?, ?)",
+                           (str(saved.report_id), snapshot.model_dump_json()))
             self._record(db, "POST", "/investigate", 200, saved.report_id)
         return saved
+
+    @staticmethod
+    def _load_flow(db: sqlite3.Connection, report_id: UUID) -> Workflow | None:
+        """Read the original agent output and its separately maintained response state."""
+        row = db.execute(
+            "SELECT w.payload, r.payload FROM workflows w JOIN reports r USING (report_id) "
+            "WHERE w.report_id = ?", (str(report_id),)
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            flow = Workflow.model_validate_json(row[0])
+            report = SavedReport.model_validate_json(row[1])
+            if (flow.report_id != report_id or report.report_id != report_id
+                    or flow.session != report.session or flow.user != report.user
+                    or flow.alert_id != report.alert_id):
+                raise InvalidSnapshot
+            return flow
+        except ValidationError:
+            raise InvalidSnapshot from None
+
+    def workflow(self, report_id: UUID) -> Workflow | None:
+        """Older Identity reports have no associated workflow."""
+        with self.connection() as db:
+            return self._load_flow(db, report_id)
+
+    def workflows(self, limit: int, offset: int, requests_only: bool) -> list[Workflow]:
+        """Keep pending approvals visible even when newer reports need no response."""
+        with self.connection() as db:
+            where = "WHERE json_extract(payload, '$.action') IS NOT NULL" if requests_only else ""
+            order = ("CASE json_extract(payload, '$.state') WHEN 'pending' THEN 0 "
+                     "WHEN 'approved' THEN 1 WHEN 'executed' THEN 2 ELSE 3 END, " if requests_only else "")
+            rows = db.execute(f"SELECT payload FROM workflows {where} ORDER BY {order}rowid DESC "
+                              "LIMIT ? OFFSET ?", (limit, offset))
+            try:
+                return [Workflow.model_validate_json(row[0]) for row in rows]
+            except ValidationError:
+                raise InvalidSnapshot from None
+
+    def respond(self, report_id: UUID, op: Operation, cmd: Command) -> Workflow | None:
+        """Serialize concurrent decisions and commit the result with its audit entry."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            flow = self._load_flow(db, report_id)
+            if flow is None:
+                return None
+            transition(db, flow, op, cmd)
+            db.execute("UPDATE workflows SET payload = ? WHERE report_id = ?",
+                       (flow.model_dump_json(), str(report_id)))
+            self._record(db, "POST", "/workflows/{report_id}/" + op, 200, report_id)
+            return flow
 
     def recent(self, limit: int, offset: int) -> list[ReportSummary]:
         """Return a bounded page in reverse creation order."""
@@ -110,7 +180,7 @@ class ReportStore:
                 "SELECT json_extract(payload, '$.alert_id'), json_extract(payload, '$.user'), "
                 "json_extract(payload, '$.evidence_source'), COUNT(*) FROM reports GROUP BY 1, 2, 3"
             ).fetchall()
-            return sum(row[3] for row in rows), {(a, u) for a, u, src, _ in rows if src == "stream"}
+            return sum(row[3] for row in rows), {(a, u) for a, u, src, _ in rows if src in {"stream", "windows"}}
 
     def audit_records(self, limit: int, offset: int, through_id: int | None = None) -> list[AuditRecord]:
         """Anchor pages to the first ID so logging a read cannot shift later pages."""

@@ -6,11 +6,15 @@ from copy import deepcopy
 from itertools import product
 
 from backend.agents.identity_agent import CASES, investigate, investigate_alert, load_case
-from backend.services.event_store import EVENTS
+from unittest.mock import patch
+from backend.tests import EVENTS
 from backend.services.risk_engine import classify_score
 
 
 class EngineTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("backend.services.event_store.EVENTS", EVENTS))
+
     def test_documented_handoff_is_the_current_read_only_report(self):
         """Protect the example consumed by future callers from report format drift."""
         example = load_case(CASES.parent / "backend/examples/investigation_report.json")

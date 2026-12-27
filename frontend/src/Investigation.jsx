@@ -1,3 +1,4 @@
+import { Pipeline, ResponsePanel } from './Workflow'
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowDownToLine, BookOpenText, ChevronDown, CircleCheck, LoaderCircle, ScanSearch, X } from 'lucide-react'
 import { countryName, download, ruleNames, stamp, seconds, title } from './data'
@@ -10,7 +11,7 @@ function Timeline({items}) {
         <strong>{event.type==='login_failure'?'Failed login':event.type==='login_success'?'Successful login':title(event.type)}</strong>
         <time>{stamp(event.time)}</time>
       </div>
-      <p>{[event.id,event.city||event.country,event.device,event.ip_address].filter(Boolean).join(' · ')}</p>
+      <p>{[event.id,event.city||event.country,event.device,event.ip_address,event.country==null&&event.account_activity].filter(Boolean).join(' · ')}</p>
     </li>)}</ol>
 }
 
@@ -66,7 +67,7 @@ function EventSection({name,items,history=false,active,onToggle}){
   </section>
 }
 
-function ReportBody({report:r,history,warning,preview,open}) {
+function ReportBody({report:r,history,warning,preview,open,workflow,split,onChange}) {
   const [active,setActive]=useState('')
   const index = new Map(history.map(e=>[e.id,e]))
   const login=index.get(r.alert_id)
@@ -82,8 +83,14 @@ function ReportBody({report:r,history,warning,preview,open}) {
       <div><Risk value={r.priority}/><small>{r.recent_failures} failures · 10 min</small></div>
     </section>
     {warning&&<p className="notice">{warning}</p>}
-    {r.priority!==r.risk_level&&<p className="notice">Score band is {title(r.risk_level)}. Comparison history is incomplete.</p>}
-    <div className="facts">
+    {r.country==null&&<p className="notice">Only the failed sign-in rule can score here. A low score cannot confirm a safe login.</p>}
+    {r.country!=null&&r.priority!==r.risk_level&&<p className="notice">Score band is {title(r.risk_level)}. Comparison history is incomplete.</p>}
+    {workflow&&!split&&<Pipeline flow={workflow} compact/>}
+    {workflow?.report_id&&<ResponsePanel flow={workflow} onChange={onChange}/>}
+    {r.country==null?<div className="facts">
+      <section><h4>Account alias</h4><strong>{r.user}</strong><small>Source address alias</small><code>{login?.ip_address||'Unavailable'}</code></section>
+      <section><h4>Windows Security</h4><strong>{login?.account_activity||r.alert_id}</strong><small>{stamp(r.time)} UTC</small></section>
+    </div>:<div className="facts">
       <section>
         <h4>User Details</h4>
         <strong>{login?.username||r.user}</strong>
@@ -92,8 +99,8 @@ function ReportBody({report:r,history,warning,preview,open}) {
       </section>
       <section>
         <h4>Device Information</h4>
-        <strong>{[login?.operating_system,login?.browser].filter(Boolean).join(' · ')||r.device}</strong>
-        <code>{r.device}</code>
+        <strong>{[login?.operating_system,login?.browser].filter(Boolean).join(' · ')||r.device||'Windows logon'}</strong>
+        <code>{r.device||'Source device unavailable'}</code>
         <small className={known(devices,r.device)==='Unfamiliar'?'red':''}>{known(devices,r.device)}</small>
       </section>
       <section className="location">
@@ -101,7 +108,7 @@ function ReportBody({report:r,history,warning,preview,open}) {
         <p>{[login?.city,countryName(r.country)].filter(Boolean).join(', ')} · {known(countries,r.country)}</p>
         <small>Prior countries · {countries.map(countryName).join(', ')||'Unavailable'}</small>
       </section>
-    </div>
+    </div>}
     <EventSection name="Login history" items={past} history active={active} onToggle={setActive}/>
     <EventSection name="Evidence timeline" items={events} active={active} onToggle={setActive}/>
     <section className="findings">
@@ -125,7 +132,7 @@ function ReportBody({report:r,history,warning,preview,open}) {
   </div>
 }
 
-export default function Investigation({view,close,split,open}){
+export default function Investigation({view,close,split,open,onChange}){
   const ref=useRef()
   useEffect(()=>{
     if(split)return
@@ -137,13 +144,13 @@ export default function Investigation({view,close,split,open}){
     <div className="drawer-heading">
       <ScanSearch className="amber" size={16}/>
       <div className="grow"><h3>{view.person?'User history':'Investigation'} · {view.id}</h3>
-        <small>FastAPI Identity Agent · {view.preview?'Read-only preview':'Simulation response'}</small></div>
+        <small>{view.workflow?'Multi-agent SOC':'Identity Agent'} · {view.preview?'Read-only preview':view.report?.evidence_source==='windows'?'Windows Security':view.person?'Local events':'Saved investigation'}</small></div>
       <button aria-label="Close panel" className="icon-button" onClick={close}><X size={16}/></button>
     </div>
     {view.error?<div className="empty"><AlertTriangle size={20}/>{view.error}</div>:
       view.busy?<div className="empty"><LoaderCircle className="animate-spin"/>Retrieving evidence…</div>:
       view.person?<div className="detail-body"><h2>{view.person.username}</h2><p>{view.history.length} recorded events · UTC</p><Timeline items={view.history}/></div>:
-      <ReportBody key={view.report.report_id||'preview'} {...view} open={open}/>}
+      <ReportBody key={view.report.report_id||'preview'} {...view} split={split} onChange={onChange} open={open}/>}
   </div>
   return split?<section className="inspector panel" aria-label="Identity investigation"
     onKeyDown={e=>{if(e.key==='Escape')close()}}>{body}</section>:

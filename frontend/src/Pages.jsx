@@ -8,11 +8,11 @@ export function Queue({alerts,open}) {
   return <section className="panel">
     <div className="panel-heading"><h2>Pending reviews · {pending.length}</h2><small>Highest score first</small></div>
     {pending.map(a=><div className="queue-row" key={a.alert_id}>
-      <div className="grow"><strong>{alertName(a)}</strong><small>{a.username} · {a.city}, {a.country} · {a.alert_id}</small></div>
+      <div className="grow"><strong>{alertName(a)}</strong><small>{a.username} · {a.country?[a.city,a.country].join(', '):a.activity_label} · {a.alert_id}</small></div>
       <strong>{a.score}<span className="muted"> / 100</span></strong>
       <Risk value={a.risk_level}/><button className="investigate" onClick={()=>open(a)}><ScanSearch size={15}/>Investigate</button>
     </div>)}
-    {!pending.length&&<div className="empty">All alerts have a saved investigation.</div>}
+    {!pending.length&&<div className="empty">{alerts.length?'All alerts have a saved investigation.':'No successful sign-ins imported.'}</div>}
   </section>
 }
 
@@ -39,6 +39,7 @@ export function Records({page,open}) {
   if (error||!rows) return <div className="panel empty">{error||'Loading records…'}</div>
   if(people) return <section className="panel">
     <div className="panel-heading"><h2>Monitored accounts · {rows.length}</h2></div>
+    {!rows.length&&<div className="empty">No imported accounts.</div>}
     <div className="people">{rows.map(user=><button key={user.user} onClick={()=>open(user,'user')}>
       <span className="item-icon amber"><UserRound size={17}/></span>
       <div className="grow"><strong>{user.username}</strong><small>{user.user}</small></div><ChevronRight size={16}/>

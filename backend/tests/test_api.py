@@ -13,7 +13,8 @@ from uuid import UUID, uuid4
 import httpx
 
 from backend.agents.identity_agent import CASES, investigate, load_case
-from backend.main import SAMPLE, app
+from backend.main import app
+from backend.tests import EVENTS, SAMPLE
 from backend.services.report_store import ReportStore
 from backend.tests.test_analyst import envelope
 
@@ -24,6 +25,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         directory = self.enterContext(TemporaryDirectory())
         self.store = ReportStore(Path(directory) / "test.sqlite3")
         self.enterContext(patch("backend.main.store", self.store))
+        self.enterContext(patch("backend.services.event_store.EVENTS", EVENTS))
         self.enterContext(patch.dict(os.environ, {"GUARDCREW_LLM_ENABLED": "false", "OPENAI_API_KEY": ""}))
         self.transport = self.enterContext(patch("backend.services.analyst.httpx.post"))
         self.client = httpx.AsyncClient(

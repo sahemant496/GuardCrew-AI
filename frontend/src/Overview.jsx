@@ -1,5 +1,6 @@
+import { Pipeline } from './Workflow'
 import { useState } from 'react'
-import { ChevronDown, ClipboardList, Shield, TriangleAlert, ShieldCheck,
+import { Copy, Terminal, MonitorCheck, ChevronDown, ClipboardList, Shield, TriangleAlert, ShieldCheck,
   ScanSearch, Search, ChartNoAxesCombined, CheckCheck } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts'
 import { alertName, clock, date, loginBuckets, searchAlerts, stamp, title, orderAlerts, seconds } from './data'
@@ -35,7 +36,7 @@ function ActivityChart({activity}) {
     <div className="legend">{series.map(([key,label,color])=>
       <span key={key}><i style={{color}}/>{label}<b>{rows.reduce((sum,row)=>sum+row[key],0)}</b></span>
     )}</div>
-    <div className="plot" aria-label="Login counts by simulated UTC time">
+    <div className="plot" aria-label="Login counts by UTC time">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={rows} margin={{left:0,right:12,top:8,bottom:0}}>
           <defs>{series.map(([id,,color])=>
@@ -85,7 +86,7 @@ function Recent({data,open}){
     </div>
     {trends?<ActivityChart activity={data.activity}/>:orderAlerts(data.alerts,'latest').slice(0,3).map(a=>
       <button key={a.alert_id} className="recent-row" onClick={()=>open(a,'preview')} title={'Preview '+a.alert_id}>
-        <span>{a.username}<code>{a.ip_address} · {a.city}</code></span><time>{seconds(a.time)}</time>
+        <span>{a.username}<code>{[a.ip_address,a.city].filter(Boolean).join(' · ')||a.activity_label}</code></span><time>{seconds(a.time)}</time>
       </button>
     )}
   </section>
@@ -119,15 +120,15 @@ export function AlertsTable({alerts,open,all=false,initial='ALL',query='',setQue
     </div>}
     <div className="table-wrap panel">
       <table className="alerts" aria-label="Security alerts"><thead><tr>
-        <th>Alert ID</th><th>Identity &amp; Anomaly</th>{all&&<><th>Location</th><th>Time (UTC)</th></>}
+        <th>{alerts[0]?.country===null?'Record':'Alert ID'}</th><th>Identity &amp; Anomaly</th>{all&&<><th>{alerts[0]?.country===null?'Logon':'Location'}</th><th>Time (UTC)</th></>}
         <th>Severity</th><th>Risk</th><th>Action</th>
       </tr></thead>
       <tbody>{rows.map(a=><tr key={a.alert_id} className={view?.id===a.alert_id?'selected':''}>
-        <td className="alert-id"><code>{a.alert_id}</code></td>
+        <td className="alert-id"><code title={a.alert_id}>{a.country==null?'#'+a.alert_id.split('-')[1]:a.alert_id}</code></td>
         <td className="identity"><button title="Preview evidence without saving" onClick={()=>open(a,'preview')}>
           <span>{a.username}{a.investigated&&<CheckCheck className="green" size={14} aria-label="Reviewed"/>}</span>
-          <small>{alertName(a)}</small></button></td>
-        {all&&<><td className="city">{a.city}, {a.country}</td><td className="time">{stamp(a.time)}</td></>}
+          <small>{a.country==null?stamp(a.time)+' UTC · ':''}{alertName(a)}</small></button></td>
+        {all&&<><td className="city">{a.country?[a.city,a.country].join(', '):a.activity_label}</td><td className="time">{stamp(a.time)}</td></>}
         <td className="severity"><Risk value={a.risk_level}/></td>
         <td className="points"><code className={a.risk_level}>{a.score}</code></td>
         <td className="action"><button className="investigate" onClick={()=>open(a)} disabled={view?.busy&&view.id===a.alert_id&&!view.automatic}
@@ -139,18 +140,57 @@ export function AlertsTable({alerts,open,all=false,initial='ALL',query='',setQue
   </section>
 }
 
+const importCommand=String.raw`.\.venv\Scripts\python.exe -m backend.import_windows`
+
+function ImportGuide({data}){
+  const [message,setMessage]=useState('')
+  async function copy(){
+    try{await navigator.clipboard.writeText(importCommand);setMessage('Copied')}
+    catch{setMessage('Select the command to copy')}
+  }
+  const imported=data.imported_at
+  return <section className="panel windows-source">
+    <div className="between flex-wrap">
+      <h2 className="flex gap-2 items-center"><MonitorCheck size={20} className="amber"/>
+        {imported?'Windows Security snapshot':'Import Windows sign-ins'}</h2>
+      <small>{imported?new Date(imported).toLocaleString()+' · Local time':'No snapshot imported'}</small>
+    </div>
+    {imported&&<p>{data.successes} successful · {data.failures} failed · Showing the latest {data.alerts.length} successful sign-ins for review.
+      {data.truncated&&' Only the newest 2,000 matching records were scanned.'}</p>}
+    {imported&&<small>Partial evidence · Only the failed sign-in rule can add points. Account and network labels are local aliases.</small>}
+    <details open={!imported}>
+      <summary className="amber">{imported?'Update this snapshot':'How to get started'}</summary>
+      <p>1. Open PowerShell in your GuardCrew project folder. Use a Windows account allowed to read this PC’s Security log.</p>
+      <p>2. Run this command to import up to 30 days of interactive logons and unlocks.</p>
+      <div className="between flex-wrap"><Terminal size={16} className="amber"/><code className="grow">{importCommand}</code>
+        <button className="control" onClick={copy}><Copy size={14}/>{message||'Copy command'}</button></div>
+      <p>3. Click Refresh in the top bar. Select a sign-in to preview it or choose Investigate to save a local report.</p>
+      <small>The import runs once. No passwords, raw usernames or raw IPs are saved. No account actions or external AI calls are enabled.</small>
+    </details>
+  </section>
+}
+
 export default function Overview({data,open,go,view,inspector}){
   const alerts=data.alerts
+  const windows=data.source==='windows'
   const show=risk=>go('alerts',risk)
   const high=alerts.filter(a=>a.risk_level==='HIGH').length
   const pending=alerts.filter(a=>!a.investigated).length
   return <>
+    {windows&&<ImportGuide data={data}/>}
     <section className="metrics" aria-label="Key security metrics">
-      <Metric label="Total Alerts" value={alerts.length} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Simulation"/>
-      <Metric label="High-Risk Alerts" value={high} tone="red" Icon={TriangleAlert} action={()=>show('HIGH')} hint="60+ points"/>
+      {windows?<Metric label="Successful Sign-ins" value={data.successes} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Imported"/>:
+      <Metric label="Total Alerts" value={alerts.length} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Simulation"/>}
+      {windows?<Metric label="Failed Sign-ins" value={data.failures} tone="red" Icon={TriangleAlert} action={()=>go('identity')} hint="Imported"/>:
+      <Metric label="High-Risk Alerts" value={high} tone="red" Icon={TriangleAlert} action={()=>show('HIGH')} hint="60+ points"/>}
       <Metric label="Completed Investigations" value={data.completed} tone="green" Icon={ShieldCheck} action={()=>go('reports')} hint="Saved reports"/>
       <Metric label="Pending Reviews" value={pending} tone="amber" Icon={ClipboardList} action={()=>go('investigations')} hint={'Of '+alerts.length+' alerts'}/>
     </section>
+    {windows&&!alerts.length?<div className="panel empty">{data.failures?<><span>No successful logons in this snapshot.</span><button className="text-button" onClick={()=>go('identity')}>View failed logons</button></>:'No sign-ins available for review.'}</div>:<>
+    {view?.workflow?<Pipeline flow={view.workflow} key={view.workflow.report_id||view.id}/>:
+      <div className="panel between px-4 py-3"><h3>Investigation workflow</h3>
+        {view?.busy?<small>Retrieving agent results…</small>:alerts.length>0&&
+          <button className="text-button" onClick={()=>open(alerts[0],'preview')}>Preview latest alert</button>}</div>}
     <div className={'dashboard-grid '+(inspector?'split':'')}>
       <div className="primary">
         <AlertsTable alerts={alerts} open={open} view={view}/>
@@ -161,5 +201,6 @@ export default function Overview({data,open,go,view,inspector}){
       </div>
       {inspector}
     </div>
+    </>}
   </>
 }

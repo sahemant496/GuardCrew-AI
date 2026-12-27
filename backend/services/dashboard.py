@@ -1,24 +1,27 @@
-"""Read simulated activity once and reuse the agent's scoring for each selected login."""
-
-import json
+"""Read one snapshot and reuse Identity scoring for each selected login."""
 
 from backend.agents.identity_agent import analyze_case
-from backend.models.schemas import Case, Dashboard, DashboardAlert, LoginActivity
-from backend.services.event_store import EVENTS, case_for, list_alerts
+from backend.models.schemas import Dashboard, DashboardAlert, LoginActivity
+from backend.services import event_store
+from backend.services.event_store import case_for, list_alerts, validate_case
 from backend.services.report_store import ReportStore
 
 
 def dashboard_snapshot(store: ReportStore) -> Dashboard:
     """Join stored investigation counts and read-only previews without creating reports."""
-    events = json.loads(EVENTS.read_text(encoding="utf-8"))
+    events, snapshot = event_store.snapshot()
+    per_user = {}
+    for event in events:
+        per_user.setdefault(event["user"], []).append(event)
     by_id = {event["id"]: event for event in events}
     completed, reviewed = store.investigation_counts()
     alerts = []
     for alert in list_alerts(events):
         login = by_id[alert.alert_id]
-        preview = analyze_case(Case.model_validate(case_for(login, events)))
+        preview = analyze_case(validate_case(case_for(login, per_user[login["user"]])))
         alerts.append(DashboardAlert(
             **alert.model_dump(),
+            activity_label=login["account_activity"],
             username=login["username"],
             city=login["city"],
             ip_address=login["ip_address"],
@@ -32,4 +35,11 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
         LoginActivity.model_validate(event) for event in events
         if event["type"] in ("login_success", "login_failure")
     ]
-    return Dashboard(alerts=alerts, activity=activity, completed=completed)
+    return Dashboard(
+        alerts=alerts, activity=activity, completed=completed,
+        source="fixtures" if event_store.EVENTS is not None else "windows",
+        imported_at=snapshot.imported_at if snapshot else None,
+        truncated=snapshot.truncated if snapshot else False,
+        successes=sum(e.type == "login_success" for e in activity),
+        failures=sum(e.type == "login_failure" for e in activity),
+    )

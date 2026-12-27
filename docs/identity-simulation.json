@@ -1,0 +1,692 @@
+[
+  {
+    "agent": "Identity Agent",
+    "alert_id": "A",
+    "user": "demo-01",
+    "session": "session-A",
+    "country": "IN",
+    "device": "laptop-01",
+    "time": "2026-12-26T10:00:00+05:30",
+    "priority": "LOW",
+    "score": 0,
+    "risk_level": "LOW",
+    "history_status": "SUFFICIENT",
+    "history_count": 3,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "past-1",
+        "past-2",
+        "past-3"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [],
+    "gaps": [],
+    "next_step": "Record the findings for correlation with other signals.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "B",
+    "user": "demo-01",
+    "session": "session-B",
+    "country": "IN",
+    "device": "laptop-01",
+    "time": "2026-12-26T10:00:00+05:30",
+    "priority": "MEDIUM",
+    "score": 25,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 3,
+    "recent_failures": 5,
+    "evidence": {
+      "history_ids": [
+        "past-1",
+        "past-2",
+        "past-3"
+      ],
+      "failure_ids": [
+        "fail-55",
+        "fail-56",
+        "fail-57",
+        "fail-58",
+        "fail-59"
+      ],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "recent_failures",
+        "points": 25,
+        "reason": "5 failed logins in the preceding 10 minutes.",
+        "event_ids": [
+          "fail-55",
+          "fail-56",
+          "fail-57",
+          "fail-58",
+          "fail-59"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "C",
+    "user": "demo-01",
+    "session": "session-C",
+    "country": "SG",
+    "device": "phone-02",
+    "time": "2026-12-26T10:00:00+05:30",
+    "priority": "HIGH",
+    "score": 100,
+    "risk_level": "HIGH",
+    "history_status": "SUFFICIENT",
+    "history_count": 3,
+    "recent_failures": 5,
+    "evidence": {
+      "history_ids": [
+        "past-1",
+        "past-2",
+        "past-3"
+      ],
+      "failure_ids": [
+        "fail-55",
+        "fail-56",
+        "fail-57",
+        "fail-58",
+        "fail-59"
+      ],
+      "mfa_change_ids": [
+        "change-1"
+      ],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "new_country",
+        "points": 30,
+        "reason": "Country SG differs from prior values ['IN'].",
+        "event_ids": [
+          "C",
+          "past-1",
+          "past-2",
+          "past-3"
+        ]
+      },
+      {
+        "rule": "new_device",
+        "points": 25,
+        "reason": "Device phone-02 differs from prior values ['laptop-01'].",
+        "event_ids": [
+          "C",
+          "past-1",
+          "past-2",
+          "past-3"
+        ]
+      },
+      {
+        "rule": "recent_failures",
+        "points": 25,
+        "reason": "5 failed logins in the preceding 10 minutes.",
+        "event_ids": [
+          "fail-55",
+          "fail-56",
+          "fail-57",
+          "fail-58",
+          "fail-59"
+        ]
+      },
+      {
+        "rule": "mfa_method_added",
+        "points": 20,
+        "reason": "An MFA method was added in this session within 15 minutes.",
+        "event_ids": [
+          "change-1"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Ask an analyst to verify the session and request endpoint evidence.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "D",
+    "user": "demo-01",
+    "session": "session-D",
+    "country": "IN",
+    "device": "laptop-01",
+    "time": "2026-12-26T10:00:00+05:30",
+    "priority": "INSUFFICIENT_HISTORY",
+    "score": 0,
+    "risk_level": "LOW",
+    "history_status": "INSUFFICIENT_HISTORY",
+    "history_count": 0,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [],
+    "gaps": [
+      "No prior country for comparison.",
+      "No prior device for comparison."
+    ],
+    "next_step": "Request more sign-in history and review any findings.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00030",
+    "user": "usr-001",
+    "session": "session-0028",
+    "country": "IN",
+    "device": "dev-0001",
+    "time": "2026-12-28T15:27:15+05:30",
+    "priority": "LOW",
+    "score": 0,
+    "risk_level": "LOW",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "evt-00001",
+        "evt-00002",
+        "evt-00003",
+        "evt-00004",
+        "evt-00005",
+        "evt-00006",
+        "evt-00007",
+        "evt-00008",
+        "evt-00009",
+        "evt-00010",
+        "evt-00011",
+        "evt-00013",
+        "evt-00014",
+        "evt-00015",
+        "evt-00017",
+        "evt-00018",
+        "evt-00019",
+        "evt-00020",
+        "evt-00021",
+        "evt-00022",
+        "evt-00023",
+        "evt-00024",
+        "evt-00025",
+        "evt-00026",
+        "evt-00027",
+        "evt-00028",
+        "evt-00029"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [],
+    "gaps": [],
+    "next_step": "Record the findings for correlation with other signals.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00122",
+    "user": "usr-004",
+    "session": "session-0112",
+    "country": "JP",
+    "device": "dev-0010",
+    "time": "2026-12-28T11:48:49+09:00",
+    "priority": "MEDIUM",
+    "score": 30,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "evt-00093",
+        "evt-00094",
+        "evt-00095",
+        "evt-00096",
+        "evt-00097",
+        "evt-00098",
+        "evt-00099",
+        "evt-00100",
+        "evt-00101",
+        "evt-00102",
+        "evt-00103",
+        "evt-00104",
+        "evt-00106",
+        "evt-00107",
+        "evt-00108",
+        "evt-00109",
+        "evt-00111",
+        "evt-00112",
+        "evt-00113",
+        "evt-00114",
+        "evt-00115",
+        "evt-00116",
+        "evt-00117",
+        "evt-00118",
+        "evt-00119",
+        "evt-00120",
+        "evt-00121"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "new_country",
+        "points": 30,
+        "reason": "Country JP differs from prior values ['CA'].",
+        "event_ids": [
+          "evt-00122",
+          "evt-00093",
+          "evt-00094",
+          "evt-00095",
+          "evt-00096",
+          "evt-00097",
+          "evt-00098",
+          "evt-00099",
+          "evt-00100",
+          "evt-00101",
+          "evt-00102",
+          "evt-00103",
+          "evt-00104",
+          "evt-00106",
+          "evt-00107",
+          "evt-00108",
+          "evt-00109",
+          "evt-00111",
+          "evt-00112",
+          "evt-00113",
+          "evt-00114",
+          "evt-00115",
+          "evt-00116",
+          "evt-00117",
+          "evt-00118",
+          "evt-00119",
+          "evt-00120",
+          "evt-00121"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00218",
+    "user": "usr-007",
+    "session": "session-0196",
+    "country": "GB",
+    "device": "dev-0019",
+    "time": "2026-12-28T12:40:35+00:00",
+    "priority": "MEDIUM",
+    "score": 25,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 6,
+    "evidence": {
+      "history_ids": [
+        "evt-00185",
+        "evt-00186",
+        "evt-00187",
+        "evt-00188",
+        "evt-00189",
+        "evt-00190",
+        "evt-00191",
+        "evt-00192",
+        "evt-00193",
+        "evt-00194",
+        "evt-00195",
+        "evt-00196",
+        "evt-00197",
+        "evt-00198",
+        "evt-00199",
+        "evt-00200",
+        "evt-00201",
+        "evt-00202",
+        "evt-00203",
+        "evt-00204",
+        "evt-00205",
+        "evt-00206",
+        "evt-00207",
+        "evt-00208",
+        "evt-00209",
+        "evt-00210",
+        "evt-00211"
+      ],
+      "failure_ids": [
+        "evt-00212",
+        "evt-00213",
+        "evt-00214",
+        "evt-00215",
+        "evt-00216",
+        "evt-00217"
+      ],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "recent_failures",
+        "points": 25,
+        "reason": "6 failed logins in the preceding 10 minutes.",
+        "event_ids": [
+          "evt-00212",
+          "evt-00213",
+          "evt-00214",
+          "evt-00215",
+          "evt-00216",
+          "evt-00217"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00306",
+    "user": "usr-010",
+    "session": "session-0280",
+    "country": "SG",
+    "device": "dev-0030",
+    "time": "2026-12-28T13:11:57+08:00",
+    "priority": "MEDIUM",
+    "score": 25,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "evt-00277",
+        "evt-00278",
+        "evt-00279",
+        "evt-00280",
+        "evt-00281",
+        "evt-00282",
+        "evt-00283",
+        "evt-00284",
+        "evt-00285",
+        "evt-00286",
+        "evt-00287",
+        "evt-00289",
+        "evt-00290",
+        "evt-00291",
+        "evt-00292",
+        "evt-00293",
+        "evt-00294",
+        "evt-00295",
+        "evt-00296",
+        "evt-00297",
+        "evt-00298",
+        "evt-00299",
+        "evt-00300",
+        "evt-00301",
+        "evt-00302",
+        "evt-00304",
+        "evt-00305"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "new_device",
+        "points": 25,
+        "reason": "Device dev-0030 differs from prior values ['dev-0028', 'dev-0029'].",
+        "event_ids": [
+          "evt-00306",
+          "evt-00277",
+          "evt-00278",
+          "evt-00279",
+          "evt-00280",
+          "evt-00281",
+          "evt-00282",
+          "evt-00283",
+          "evt-00284",
+          "evt-00285",
+          "evt-00286",
+          "evt-00287",
+          "evt-00289",
+          "evt-00290",
+          "evt-00291",
+          "evt-00292",
+          "evt-00293",
+          "evt-00294",
+          "evt-00295",
+          "evt-00296",
+          "evt-00297",
+          "evt-00298",
+          "evt-00299",
+          "evt-00300",
+          "evt-00301",
+          "evt-00302",
+          "evt-00304",
+          "evt-00305"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00396",
+    "user": "usr-013",
+    "session": "session-0364",
+    "country": "JP",
+    "device": "dev-0037",
+    "time": "2026-12-28T10:27:04+09:00",
+    "priority": "LOW",
+    "score": 20,
+    "risk_level": "LOW",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "evt-00368",
+        "evt-00369",
+        "evt-00370",
+        "evt-00371",
+        "evt-00373",
+        "evt-00374",
+        "evt-00375",
+        "evt-00376",
+        "evt-00377",
+        "evt-00378",
+        "evt-00379",
+        "evt-00380",
+        "evt-00381",
+        "evt-00382",
+        "evt-00383",
+        "evt-00384",
+        "evt-00385",
+        "evt-00386",
+        "evt-00387",
+        "evt-00388",
+        "evt-00389",
+        "evt-00390",
+        "evt-00391",
+        "evt-00392",
+        "evt-00393",
+        "evt-00394",
+        "evt-00395"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [
+        "evt-00397"
+      ],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "mfa_method_added",
+        "points": 20,
+        "reason": "An MFA method was added in this session within 15 minutes.",
+        "event_ids": [
+          "evt-00397"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Record the findings for correlation with other signals.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "evt-00489",
+    "user": "usr-016",
+    "session": "session-0448",
+    "country": "SG",
+    "device": "dev-0046",
+    "time": "2026-12-28T13:53:31+08:00",
+    "priority": "MEDIUM",
+    "score": 30,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 27,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "evt-00460",
+        "evt-00461",
+        "evt-00462",
+        "evt-00463",
+        "evt-00464",
+        "evt-00465",
+        "evt-00466",
+        "evt-00467",
+        "evt-00468",
+        "evt-00469",
+        "evt-00471",
+        "evt-00472",
+        "evt-00473",
+        "evt-00474",
+        "evt-00475",
+        "evt-00476",
+        "evt-00477",
+        "evt-00478",
+        "evt-00479",
+        "evt-00480",
+        "evt-00481",
+        "evt-00482",
+        "evt-00483",
+        "evt-00484",
+        "evt-00485",
+        "evt-00487",
+        "evt-00488"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "new_country",
+        "points": 30,
+        "reason": "Country SG differs from prior values ['AU'].",
+        "event_ids": [
+          "evt-00489",
+          "evt-00460",
+          "evt-00461",
+          "evt-00462",
+          "evt-00463",
+          "evt-00464",
+          "evt-00465",
+          "evt-00466",
+          "evt-00467",
+          "evt-00468",
+          "evt-00469",
+          "evt-00471",
+          "evt-00472",
+          "evt-00473",
+          "evt-00474",
+          "evt-00475",
+          "evt-00476",
+          "evt-00477",
+          "evt-00478",
+          "evt-00479",
+          "evt-00480",
+          "evt-00481",
+          "evt-00482",
+          "evt-00483",
+          "evt-00484",
+          "evt-00485",
+          "evt-00487",
+          "evt-00488"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  },
+  {
+    "agent": "Identity Agent",
+    "alert_id": "demo-login",
+    "user": "demo-02",
+    "session": "demo-session",
+    "country": "IN",
+    "device": "phone-02",
+    "time": "2026-12-26T10:00:00+05:30",
+    "priority": "MEDIUM",
+    "score": 45,
+    "risk_level": "MEDIUM",
+    "history_status": "SUFFICIENT",
+    "history_count": 1,
+    "recent_failures": 0,
+    "evidence": {
+      "history_ids": [
+        "demo-history"
+      ],
+      "failure_ids": [],
+      "mfa_change_ids": [
+        "demo-mfa"
+      ],
+      "unlinked_mfa_ids": []
+    },
+    "findings": [
+      {
+        "rule": "new_device",
+        "points": 25,
+        "reason": "Device phone-02 differs from prior values ['laptop-01'].",
+        "event_ids": [
+          "demo-login",
+          "demo-history"
+        ]
+      },
+      {
+        "rule": "mfa_method_added",
+        "points": 20,
+        "reason": "An MFA method was added in this session within 15 minutes.",
+        "event_ids": [
+          "demo-mfa"
+        ]
+      }
+    ],
+    "gaps": [],
+    "next_step": "Check the flagged events with the user and review sign-in context.",
+    "actions_taken": []
+  }
+]

@@ -7,7 +7,7 @@ from random import Random
 
 from backend.services.event_store import case_for
 
-OUTPUT = Path(__file__).resolve().parent / "synthetic"
+OUTPUT = Path(__file__).resolve().parents[1] / "tests/fixtures/synthetic"
 SEED = 20261226
 HANDLES = (
     "amberkite", "birchfinch", "cobaltfern", "dawnquill", "echomoss",

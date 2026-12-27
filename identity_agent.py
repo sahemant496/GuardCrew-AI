@@ -1,4 +1,4 @@
-"""GuardCrew AI | Offline Identity Agent. Only reads local, simulated events."""
+"""GuardCrew AI | Offline Identity Agent. Review local sign-ins."""
 import argparse
 import json
 from datetime import datetime
@@ -6,6 +6,7 @@ from pathlib import Path
 
 # Preserve the original public imports for existing scripts and tests.
 from backend.agents.identity_agent import CASES, investigate, investigate_alert, load_case
+from backend.services.event_store import list_alerts
 from backend.models.schemas import parse_time
 from backend.services.risk_engine import POINTS
 
@@ -18,22 +19,27 @@ def timestamp(event: dict) -> datetime:
 
 
 def main() -> None:
-    """Print short summaries or a JSON list for one case or all local examples."""
+    """Print short summaries or a JSON list for one case or the latest imported sign-in."""
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("case", nargs="?", help="One JSON file. Default runs all sample cases.")
-    source.add_argument("--alert-id", help="Successful login ID in the local simulated events.")
+    source.add_argument("case", nargs="?", help="One JSON file. Default reviews the latest imported sign-in.")
+    source.add_argument("--alert-id", help="Successful login ID in the local Windows import.")
     parser.add_argument("--json", action="store_true", help="Print complete evidence reports.")
     args = parser.parse_args()
     try:
         if args.alert_id is not None:
             names = [args.alert_id]
             reports = [investigate_alert(args.alert_id)]
+        elif args.case:
+            names = [Path(args.case).name]
+            reports = [investigate(load_case(args.case))]
         else:
-            paths = [Path(args.case)] if args.case else sorted(CASES.glob("*.json"))
-            if not paths:
-                parser.error("No case files found. Extract the whole ZIP first.")
-            names = [path.name for path in paths]
+            alerts = list_alerts()
+            if not alerts:
+                print("[]" if args.json else "No imported sign-ins. Run python -m backend.import_windows.")
+                return
+            names = [alerts[0].alert_id]
+            reports = [investigate_alert(names[0])]
             reports = [investigate(load_case(path)) for path in paths]
     except (OSError, ValueError, LookupError, TypeError, AttributeError) as error:
         parser.error(f"Check your case or alert ID. {error}")

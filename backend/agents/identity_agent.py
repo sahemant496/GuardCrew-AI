@@ -6,7 +6,8 @@ from pathlib import Path
 from backend.models.schemas import Case, Evidence, Login, LoginAlert, Report
 from backend.services.activity_analyzer import analyze_activity
 from backend.services.device_analyzer import analyze_device
-from backend.services.event_store import retrieve_case
+from backend.services.event_store import retrieve_case, validate_case
+from backend.services.windows import WindowsCase
 from backend.services.location_analyzer import analyze_location
 from backend.services.login_analyzer import analyze_failures, analyze_logins
 from backend.services.risk_engine import NEXT_STEPS, Assessment, classify_score
@@ -24,13 +25,23 @@ def analyze_case(case: Case) -> Report:
     assessment = Assessment()
     login = case.login
     history, failures = analyze_logins(case)
-    analyze_location(login, history, assessment)
-    analyze_device(login, history, assessment)
+    if isinstance(case, WindowsCase):
+        assessment.history_status = "INSUFFICIENT_HISTORY"
+        assessment.gaps.extend([
+            "Windows logon events do not establish country or source device identity.",
+            "MFA enrollment and session evidence are unavailable in this import.",
+            "Counts cover imported interactive logons only. Audit policy and retention can limit coverage.",
+        ])
+    else:
+        analyze_location(login, history, assessment)
+        analyze_device(login, history, assessment)
     analyze_failures(failures, assessment)
     changes, unlinked = analyze_activity(case, assessment)
 
     priority = assessment.priority
     next_step = NEXT_STEPS[priority]
+    if isinstance(case, WindowsCase):
+        next_step = "Check the matching Security records in Event Viewer and confirm the sign-in with the user."
     if assessment.gaps and priority != "INSUFFICIENT_HISTORY":
         next_step += " Review the missing evidence listed in gaps."
     return Report(
@@ -61,7 +72,7 @@ def analyze_case(case: Case) -> Report:
 def resolve_alert(alert: str | Login) -> Case:
     """Build the same case for API persistence and offline investigations."""
     source = alert if isinstance(alert, str) else alert.model_dump()
-    return Case.model_validate(retrieve_case(source))
+    return validate_case(retrieve_case(source))
 
 
 def analyze_alert(alert: str | Login) -> Report:

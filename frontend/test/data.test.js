@@ -36,7 +36,7 @@ test('only verified stream evidence can borrow device and location details', () 
 })
 
 test('all 28 simulation days give the dataset totals, excluding MFA changes', () => {
-  const events = JSON.parse(readFileSync(new URL('../../backend/data/synthetic/events.json', import.meta.url)))
+  const events = JSON.parse(readFileSync(new URL('../../backend/tests/fixtures/synthetic/events.json', import.meta.url)))
   const rows = loginBuckets(events, 28)
   assert.equal(rows.length, 28)
   assert.equal(rows.reduce((sum,r)=>sum+r.success,0),560)

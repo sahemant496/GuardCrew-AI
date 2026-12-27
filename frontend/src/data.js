@@ -16,12 +16,12 @@ export const ruleNames = {
   new_country: 'Unfamiliar country', new_device: 'Unrecognized device',
   recent_failures: 'Multiple failed logins', mfa_method_added: 'MFA method added',
 }
-export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') || 'Routine login'
+export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') || (alert.country===null?'Partial evidence':'Routine login')
 export const title = value => value.toLowerCase().replaceAll('_', ' ').replace(/^./, s => s.toUpperCase())
 
 // Only attach directory details when the saved event still matches the simulation.
 export function matchingHistory(report, records) {
-  if (report.evidence_source !== 'stream') return []
+  if (!['stream','windows'].includes(report.evidence_source)) return []
   const saved = new Map(report.evidence_events.map(event => [event.id, event]))
   return records.filter(row => {
     const event = saved.get(row.id)
@@ -30,6 +30,7 @@ export function matchingHistory(report, records) {
   })
 }
 export const countryName = code => {
+  if(!code)return 'Unavailable'
   try { return new Intl.DisplayNames('en', {type: 'region'}).of(code) }
   catch { return code }
 }
@@ -74,7 +75,7 @@ export function loginBuckets(activity, days) {
 
 // Tie a preview to the engine's exact evidence list. Never fetch unrelated accounts.
 export async function previewAlert(alert) {
-  const report = await api('/investigate/'+encodeURIComponent(alert.alert_id))
+  const {report,workflow} = await api('/workflows/preview/'+encodeURIComponent(alert.alert_id))
   const records = await api('/users/'+encodeURIComponent(report.user)+'/history')
   const ids = new Set([report.alert_id,...Object.values(report.evidence).flat()])
   const history = records.filter(event=>ids.has(event.id)&&event.user===report.user)
@@ -82,9 +83,9 @@ export async function previewAlert(alert) {
   if(history.length!==ids.size || !login || login.session!==report.session ||
       login.device!==report.device || login.country!==report.country ||
       Date.parse(login.time)!==Date.parse(report.time)) {
-    throw new Error('The simulation changed. Refresh to reload the alert evidence.')
+    throw new Error('The data changed. Refresh to reload the alert evidence.')
   }
-  return {report:{...report,evidence_events:history},history}
+  return {report:{...report,evidence_events:history},history,workflow}
 }
 
 // Reading audit pages creates new entries. Keep the first page's upper bound fixed.

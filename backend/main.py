@@ -1,8 +1,7 @@
-"""Local FastAPI interface for fictional, read-only investigations."""
+"""Local FastAPI interface for read-only Windows investigations."""
 
 import logging
 import sqlite3
-from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -11,26 +10,29 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from backend.agents.identity_agent import analyze_case, load_case, resolve_alert
+from backend.agents import master_agent
+from backend.agents.response_agent import Conflict
+from backend.models.workflow import Command, Operation, Preview, Workflow
+from backend.agents.identity_agent import analyze_case, resolve_alert
 from backend.models.schemas import (
     Alert, AlertReference, AuditRecord, Case, Dashboard, HistoryEvent, Login, LoginAlert, Report,
     ReportSummary, SavedReport, User,
 )
+from backend.services import event_store
 from backend.services.event_store import list_alerts, list_users, user_history
 from backend.services.dashboard import dashboard_snapshot
 from backend.services.analyst import build_brief
 from backend.services.report_store import DATABASE, InvalidSnapshot, ReportStore
 
 app = FastAPI(
-    title="GuardCrew AI | Identity Agent",
+    title="GuardCrew AI | Multi-agent SOC",
     description=(
-        "Local simulation only. Choose an ID from GET /alerts and submit it to POST /investigate. "
+        "Local Windows Security import. Choose an ID from GET /alerts and submit it to POST /investigate. "
         "Each POST saves a new report and an audit entry in SQLite. No account actions are taken."
     ),
-    responses={503: {"description": "Local simulation data or SQLite is unavailable."}},
+    responses={503: {"description": "Local import or SQLite is unavailable."}},
 )
 
-SAMPLE = Path(__file__).resolve().parent / "data" / "mock_logs.json"
 store = ReportStore(DATABASE)
 logger = logging.getLogger(__name__)
 
@@ -61,11 +63,18 @@ async def audit_requests(request: Request, call_next) -> Response:
     """Audit API reads and errors. Successful investigations are audited inside save()."""
     try:
         response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
         route = getattr(request.scope.get("route"), "path", None)
         if route in (None, "/", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
             return response
+        if getattr(request.state, "audited", False):
+            return response
         if request.method == "POST" and route == "/investigate" and response.status_code == 200:
             return response
+        if route == "/workflows/{report_id}/{operation}":
+            operation = request.path_params.get("operation")
+            if operation in ("approve", "reject", "execute", "verify"):
+                route = "/workflows/{report_id}/" + operation
         await run_in_threadpool(
             store.audit, request.method, route, response.status_code,
             getattr(request.state, "report_id", None),
@@ -89,15 +98,15 @@ def health() -> dict[str, str]:
     return {"status": "ok", "database": "ok"}
 
 
-@app.get("/users", tags=["Simulation"])
+@app.get("/users", tags=["Windows"])
 def users() -> list[User]:
-    """List the fictional accounts. Use the user field in the history URL."""
+    """List imported account aliases. Use the user field in the history URL."""
     return list_users()
 
 
-@app.get("/dashboard", tags=["Simulation"])
+@app.get("/dashboard", tags=["Windows"])
 def dashboard() -> Dashboard:
-    """Preview sample risk, login outcomes and completion status without saving reports."""
+    """Preview observed risk, login outcomes and completion status without saving reports."""
     return dashboard_snapshot(store)
 
 
@@ -111,16 +120,16 @@ def audit_logs(
     return store.audit_records(limit, offset, through_id)
 
 
-@app.get("/alerts", tags=["Simulation"])
+@app.get("/alerts", tags=["Windows"])
 def alerts() -> list[Alert]:
-    """List the six sample logins for review, without their expected outcomes."""
+    """List recent successful Windows sign-ins for review."""
     return list_alerts()
 
 
-@app.get("/users/{user_id}/history", tags=["Simulation"],
-         responses={404: {"description": "Unknown simulated user."}})
+@app.get("/users/{user_id}/history", tags=["Windows"],
+         responses={404: {"description": "Unknown account alias."}})
 def history(user_id: str) -> list[HistoryEvent]:
-    """Show this account's simulated sign-ins, failures and MFA events, newest first."""
+    """Show this account's imported sign-ins and failures, newest first."""
     try:
         return user_history(user_id)
     except LookupError as error:
@@ -128,31 +137,31 @@ def history(user_id: str) -> list[HistoryEvent]:
 
 
 @app.post("/investigate", tags=["Investigations"],
-          responses={404: {"description": "Unknown simulated alert."}})
+          responses={404: {"description": "Unknown alert."}})
 def investigate_login(
-    case: Annotated[AlertReference | LoginAlert | Case, Body(openapi_examples={
-        "stored": {"summary": "Investigate an alert ID", "value": {"alert_id": "evt-00218"}},
-        "complete": {"summary": "Supply a fictional case", "value": load_case(SAMPLE)},
-    })],
+    case: Annotated[AlertReference | LoginAlert | Case, Body(description="Submit an imported alert_id.")],
     response: Response,
 ) -> SavedReport:
-    """Save an investigation and a cited analyst brief. OpenAI is optional and off by default."""
-    source = "case" if isinstance(case, Case) else "stream"
+    """Save a local Windows investigation using only an imported ID."""
+    windows = event_store.EVENTS is None
+    if windows and not isinstance(case, AlertReference):
+        raise HTTPException(422, "Select an alert_id from the Windows import.")
+    source = "windows" if windows else "case" if isinstance(case, Case) else "stream"
     if isinstance(case, AlertReference):
         case = local_case(case.alert_id)
     elif isinstance(case, LoginAlert):
         case = local_case(case.login)
-    report = analyze_case(case)
-    brief = build_brief(report)
-    saved = store.save(case, report, brief, evidence_source=source)
+    run = master_agent.investigate(case, stream=source != "case")
+    brief = build_brief(run.report, offline_only=windows)
+    saved = store.save(case, run.report, brief, evidence_source=source, workflow=run.workflow)
     response.headers["Location"] = f"/reports/{saved.report_id}"
     return saved
 
 
 @app.get("/investigate/{alert_id}", tags=["Investigations"],
-         responses={404: {"description": "Unknown simulated alert."}})
+         responses={404: {"description": "Unknown alert."}})
 def investigate_saved_login(alert_id: str) -> Report:
-    """Preview a simulated login without creating a saved investigation."""
+    """Preview an imported login without creating a saved investigation."""
     return analyze_case(local_case(alert_id))
 
 
@@ -164,6 +173,48 @@ def local_case(alert: str | Login) -> Case:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/workflows/preview/{alert_id}", tags=["Workflows"])
+def preview_workflow(alert_id: str) -> Preview:
+    """Run the local agents without creating a report or an actionable request."""
+    return master_agent.investigate(local_case(alert_id), stream=True)
+
+
+@app.get("/workflows", tags=["Workflows"])
+def workflows(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+    requests_only: bool = False,
+) -> list[Workflow]:
+    """List saved runs or just response requests, including completed decisions."""
+    return store.workflows(limit, offset, requests_only)
+
+
+@app.get("/workflows/{report_id}", tags=["Workflows"])
+def workflow(report_id: UUID, request: Request) -> Workflow:
+    """Read saved observations and the response history for one report."""
+    request.state.report_id = report_id
+    flow = store.workflow(report_id)
+    if not flow:
+        raise HTTPException(404, "No saved workflow for this report.")
+    return flow
+
+
+@app.post("/workflows/{report_id}/{operation}", tags=["Workflows"], include_in_schema=False)
+def respond(report_id: UUID, operation: Operation, command: Command, request: Request) -> Workflow:
+    """Record one operator decision, simulate an approved change, or verify it separately."""
+    request.state.report_id = report_id
+    if event_store.EVENTS is None:
+        raise HTTPException(403, "Windows investigations are read-only.")
+    try:
+        flow = store.respond(report_id, operation, command)
+    except Conflict as error:
+        raise HTTPException(409, str(error)) from error
+    if not flow:
+        raise HTTPException(404, "No saved workflow for this report.")
+    request.state.audited = True
+    return flow
 
 
 @app.get("/reports", tags=["Reports"])
