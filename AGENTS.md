@@ -153,6 +153,10 @@ reports, even for one case.
 
 The React, Vite and Tailwind dashboard lives in `frontend/`. Use the Vite
 proxy on `127.0.0.1:5173` for local FastAPI requests. Show Windows read-only mode and snapshot time. Label isolated test simulations. Use backend previews and report evidence for risk and findings.
+The Windows launcher `Start GuardCrew.cmd` runs `backend.launch`. Its
+`--no-browser` option is used by the current user's sign-in shortcut.
+Keep both servers on loopback, reuse healthy services, and never trigger
+log imports or elevation from the launcher. Mock startup checks in tests.
 Keep dashboard reads separate from the explicit Investigate action. Run
 `npm --prefix frontend test` and `npm --prefix frontend run build` after UI changes.
 Then run `.\.venv\Scripts\python.exe -m backend.tests.browser_check` with

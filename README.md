@@ -24,7 +24,17 @@ npm --prefix frontend ci
 
 ## 2. Start the servers if stopped
 
-Use two ordinary PowerShell windows. Keep them open while working. Run the backend in the first window.
+Double-click **Start GuardCrew.cmd** in the project folder. It starts missing servers, checks the dashboard connection to the API, then opens [GuardCrew](http://127.0.0.1:5173/). Leave its console open or minimized. Starting it again reuses healthy services. No administrator access or log import is needed to reopen your saved snapshot.
+
+### Start at Windows sign-in
+
+On this PC the **GuardCrew AI** shortcut in your Windows Startup folder launches the same command minimized with `--no-browser`. After you sign in, open the dashboard link or double-click the launcher. The server reads your last snapshot. To refresh the underlying events, use step 3 separately.
+
+To inspect or disable automatic startup, press **Win+R**, enter `shell:startup` and move the **GuardCrew AI** shortcut out of that folder. To enable it on another installation, place a shortcut to **Start GuardCrew.cmd** there, set **Start in** to the project folder, append ` --no-browser` after the quoted target and choose **Run → Minimized**. See [Microsoft's Startup folder guide](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows). Update the shortcut if you move the project.
+
+### Manual alternative for development
+
+If the launcher reports an error, check its message before starting additional processes. To run the servers individually, use two ordinary PowerShell windows. Keep them open while working. Run the backend in the first window.
 
 ```powershell
 Set-Location D:\GuardCrew-AI
