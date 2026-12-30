@@ -36,6 +36,7 @@ export function Pipeline({flow,compact=false}){
       <strong>{chosen.agent==='Threat Intel'?'Threat Intelligence':chosen.agent} Agent</strong>
       <small>{seconds(chosen.started_at)} UTC · {Math.max(0,Date.parse(chosen.finished_at)-Date.parse(chosen.started_at))||'<1'} ms · Investigation snapshot</small>
       <p>{chosen.summary}</p>
+      {chosen.checks?.map((c,i)=><p key={i}>{title(c.result)} · {c.reason} {c.event_ids.join(', ')}</p>)}
       {chosen.agent==='Master'&&flow.evidence_requests?.map((item,i)=><p key={i} className="amber">{item}</p>)}
       <details><summary>Source events ({chosen.event_ids.length}) <ChevronDown size={13}/></summary>
         <code>{chosen.event_ids.join(', ')}</code></details>

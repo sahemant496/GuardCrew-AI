@@ -3,8 +3,28 @@
 import json
 from backend.services import event_store
 
-from backend.models.schemas import HistoryEvent, Report
-from backend.models.workflow import Observation
+from backend.models.schemas import HistoryEvent, Report, SignalEvent, SignalReference
+from backend.models.workflow import Check, Observation
+
+
+def indicators(events: list[SignalEvent], reference: SignalReference | None) -> list[Check]:
+    groups = {}
+    for e in events:
+        if e.type in {"file_download", "file_indicator"}:
+            groups.setdefault(e.sha256.lower() if e.sha256 else None, []).append(e.id)
+    checks = []
+    for digest, ids in groups.items():
+        verdict = reference.files.get(digest) if reference and digest else None
+        if not reference or not digest:
+            result, reason = "missing", "File hash or fictional reference list unavailable."
+        elif verdict == "malicious":
+            result, reason = "matched", "Exact SHA-256 match in the fictional malicious file list."
+        elif verdict == "benign":
+            result, reason = "benign", "Exact match in the fictional benign file list."
+        else:
+            result, reason = "unverified", "The file has no verdict in the fictional list."
+        checks.append(Check(rule="malicious_file_hash", result=result, reason=reason, event_ids=ids))
+    return checks
 
 
 def inspect(report: Report, details: dict[str, HistoryEvent]) -> Observation:

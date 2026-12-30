@@ -156,7 +156,7 @@ def investigate_login(
         events, _ = event_store.snapshot()
         case = local_case(case.alert_id if isinstance(case, AlertReference) else case.login, events)
     run = master_agent.investigate(case, stream=events is not None, events=events)
-    brief = build_brief(run.report, offline_only=windows)
+    brief = build_brief(run.report, offline_only=windows or run.report.identity_score is not None)
     saved = store.save(run, brief, evidence_source=source)
     response.headers["Location"] = f"/reports/{saved.report_id}"
     return saved

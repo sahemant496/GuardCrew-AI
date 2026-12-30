@@ -21,6 +21,12 @@ test('previews use one backend snapshot and reject stale or unrelated evidence',
   }
 })
 
+test('specialist rule labels and gaps use the backend verdict', () => {
+  assert.equal(alertName({rules:[],has_gaps:true}), 'Partial evidence')
+  assert.equal(alertName({rules:['flagged_download','malicious_file_hash','outbound_anomaly','vpn_approved']}),
+    'Suspicious download · Known malicious file · Unusual outbound traffic · Approved VPN')
+})
+
 test('risk order breaks ties by time and leaves the original list untouched', () => {
   const alerts=[{score:0,time:'2026-12-01T01:00:00Z'},{score:25,time:'2026-11-30T00:00:00Z'},
     {score:25,time:'2026-11-30T10:00:00Z'}]

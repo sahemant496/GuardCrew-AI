@@ -1,6 +1,8 @@
 """Read one snapshot and reuse Identity scoring for each selected login."""
 
 from backend.agents.identity_agent import analyze_case
+from backend.agents import master_agent
+from backend.models.schemas import SignalEvent
 from backend.models.schemas import Dashboard, DashboardAlert, LoginActivity
 from backend.services import event_store
 from backend.services.event_store import case_for, list_alerts, validate_case
@@ -19,7 +21,11 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
     alerts = []
     for alert in list_alerts(events):
         login = by_id[alert.alert_id]
-        preview = analyze_case(validate_case(case_for(login, per_user[login["user"]])))
+        case = validate_case(case_for(login, per_user[login["user"]]))
+        if source == "stream" and any(isinstance(e, SignalEvent) for e in case.events):
+            preview = master_agent.investigate(case, stream=True, events=events).report
+        else:
+            preview = analyze_case(case)
         previous = reviewed.get(alert.alert_id)
         alerts.append(DashboardAlert(
             **alert.model_dump(),
@@ -32,6 +38,7 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
             score=preview.score,
             priority=preview.priority,
             history_status=preview.history_status,
+            has_gaps=bool(preview.gaps),
             rules=[item.rule for item in preview.findings],
             investigated=(previous is not None and previous.user == preview.user
                           and previous.evidence == preview.evidence and previous.score == preview.score

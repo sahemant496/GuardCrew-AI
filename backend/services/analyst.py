@@ -20,6 +20,14 @@ class Angle(NamedTuple):
 # Only these reviewed sentences can reach the analyst. The model can prioritize,
 # correlate and select interpretations, but cannot author new factual statements.
 ANGLES = {
+    "flagged_download": {"review": Angle("A legitimate installer may trigger a scanner.",
+        "Execution is unknown.", "Review the file origin and scanner decision.")},
+    "malicious_file_hash": {"review": Angle("A sample may have been quarantined for analysis.",
+        "A match does not establish execution.", "Check the cited hash and quarantine record.")},
+    "outbound_anomaly": {"review": Angle("A planned backup could increase outbound traffic.",
+        "Authorization is unknown.", "Compare the transfer with approved work.")},
+    "vpn_approved": {"review": Angle("The approved exit can explain the unfamiliar country.",
+        "The route cannot establish account ownership.", "Review independent signals separately.")},
     "new_country": {
         "travel": Angle(
             "The user may be travelling.",
@@ -92,13 +100,17 @@ ANGLES = {
 }
 
 EXPLANATIONS = {
+    "flagged_download": "A scanner flagged a download in this session.",
+    "malicious_file_hash": "A file hash matched the fictional malicious file list.",
+    "outbound_anomaly": "Outbound traffic exceeded the volume and baseline thresholds.",
+    "vpn_approved": "The approved VPN route offsets only the unfamiliar country points.",
     "new_country": "The login country differs from the available 30-day history. Check the change in location.",
     "new_device": "The device was absent from prior successful sign-ins. Its ownership needs verification.",
     "recent_failures": "Repeated failures before a success can indicate someone guessing credentials.",
     "mfa_method_added": "A new MFA method in the same session could give another person future access.",
     "limited_history": "Some comparisons could not be made. Missing history earns no risk points.",
     "unlinked_mfa": "An MFA addition could not be linked to this login. It earned no points.",
-    "no_match": "None of the four checks triggered. This does not establish that the session was safe.",
+    "no_match": "No scoring rule matched. This does not establish that the session was safe.",
 }
 
 LINKS = {
@@ -193,6 +205,8 @@ def _validate(plan: Plan, references: dict[str, list[str]], focuses: list[str]) 
 def build_brief(report: Report, *, offline_only: bool = False) -> AnalystBrief:
     """Produce the same cited format offline or with a validated OpenAI review plan."""
     signals = _signals(report)
+    if "vpn_approved" in signals:
+        signals.pop("new_country", None)
     focuses = [name for name, (required, _) in LINKS.items() if required <= signals.keys()]
     focuses.append("individual")
     # Opaque per-request aliases prevent user-controlled strings from entering the prompt.

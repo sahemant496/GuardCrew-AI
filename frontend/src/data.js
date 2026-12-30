@@ -15,9 +15,11 @@ export async function api(path, body) {
 export const ruleNames = {
   new_country: 'Unfamiliar country', new_device: 'Unrecognized device',
   recent_failures: 'Multiple failed logins', mfa_method_added: 'MFA method added',
+  flagged_download:'Suspicious download', malicious_file_hash:'Known malicious file',
+  outbound_anomaly:'Unusual outbound traffic', vpn_approved:'Approved VPN',
 }
 export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') ||
-  (alert.history_status==='INSUFFICIENT_HISTORY'?'Partial evidence':'Routine login')
+  (alert.has_gaps||alert.history_status==='INSUFFICIENT_HISTORY'?'Partial evidence':'Routine login')
 export const title = value => value.toLowerCase().replaceAll('_', ' ').replace(/^./, s => s.toUpperCase())
 
 // Only attach directory details when the saved event still matches the simulation.

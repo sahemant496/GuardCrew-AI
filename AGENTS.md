@@ -9,17 +9,27 @@ empty. Only a user-initiated Windows import may supply operational evidence.
 
 | Agent | Responsibility |
 | --- | --- |
-| Master | Coordinate the investigation, check citations and combine the results. |
-| Identity | Review account activity and calculate the only numeric risk score. |
-| Endpoint | Compare login device IDs, OS and browser history. |
-| Network | Correlate the source IP with prior logins and recent failed attempts. |
-| Threat Intelligence | Report unavailable enrichment. Fictional feeds are test-only. |
+| Master | Validate citations and combine Identity and specialist contributions in fixture runs. |
+| Identity | Calculate the original login score. This remains the only Windows score. |
+| Endpoint | Compare device history and check fictional download scans. |
+| Network | Correlate source addresses and check fictional outbound volume and VPN routes. |
+| Threat Intelligence | Match fictional file hashes in tests only. Windows enrichment stays unavailable. |
 | Response | Keep Windows observations read-only. The response simulator is test-only. |
 
 Keep orchestrated runs in `backend/agents/master_agent.py`. The original
 `analyze_case` function owns the Identity report. Store workflow traces separately
 using `backend/models/workflow.py`. Preserve reports created before workflows.
 Only join account details for verified stream events in the evidence window.
+
+For injected test streams only, use `SignalEvent` and the local fictional
+`signal_reference.json`. Bind signals to the same user, device and session
+from login through 15 minutes. A VPN observation must be at login.
+Keep the 25-point download and 60-point file match mutually exclusive,
+prefer the stronger finding and skip 25-point outbound anomalies linked to
+the same flagged file. An approved route offsets only the 30 country points.
+Apply each family once and cap the final sum at 100. Preserve `identity_score`,
+finding agents, `evidence.signal_ids`, workflow `checks` and dashboard `has_gaps`.
+See README.md for the evidence contract. Keep the combined brief offline.
 
 ## Safety boundaries
 

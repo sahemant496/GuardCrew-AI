@@ -25,11 +25,11 @@ from backend.tests import EVENTS
 CASES_TO_RUN = [
     ("Employee login", "normal", 0),
     ("New country", "normal", 30),
-    ("Approved VPN", "normal", 30, "vpn_approved"),
+    ("Approved VPN", "normal", 0),
     ("Five failures", "retries", 25),
-    ("Suspicious login and flagged download", "suspicious", 100, "flagged_download"),
-    ("Malicious file indicator", "normal", 0, "malicious_file_hash"),
-    ("Unusual outbound traffic", "normal", 0, "outbound_anomaly"),
+    ("Suspicious login and flagged download", "suspicious", 100),
+    ("Malicious file indicator", "normal", 60),
+    ("Unusual outbound traffic", "normal", 25),
     ("Approved nightly backup", "normal", 0, "scheduled_backup"),
     ("Privileged role change", "normal", 0, "admin_role_change"),
     ("Multiple alerts in one incident", "suspicious", 100, "linked_incident_alert"),
@@ -72,6 +72,14 @@ def payload(index, source, extra):
     login, events = data["login"], data["events"]
     if index in (2, 3, 23):
         login["country"] = "JP"
+    observations = {
+        3: dict(type="vpn_connection", gateway="vpn-tokyo", active=True),
+        5: dict(type="file_download", sha256="c" * 64, flagged=True),
+        6: dict(type="file_indicator", sha256="a" * 64),
+        7: dict(type="outbound_transfer", bytes_sent=800_000_000, baseline_bytes=50_000_000),
+    }
+    if index in observations:
+        events.append(dict(login, id="signal", **observations[index]))
     if extra:
         events.append(dict(login, id="context", type=extra[0], device="other-device",
                            time="2026-12-26T10:01:00+05:30", bytes_sent=800000000,
@@ -144,7 +152,10 @@ async def exercise(client, store, index, source, score, extra):
         ids = {e["id"] for e in report["evidence_events"]}
         assert all(e["user"] == report["user"] for e in report["evidence_events"])
         assert all(set(a["event_ids"]) <= ids for a in flow["agents"] + report["findings"])
-        assert report["score"] == score == sum(f["points"] for f in report["findings"])
+        assert report["score"] == score == min(100, sum(f["points"] for f in report["findings"]))
+        specialist = {3: "vpn_approved", 5: "flagged_download", 6: "malicious_file_hash", 7: "outbound_anomaly"}
+        if index in specialist:
+            assert any(f["rule"] == specialist[index] and "signal" in f["event_ids"] for f in report["findings"])
         assert report["risk_level"] == band(score) and not report["actions_taken"]
         assert report["analyst_brief"]["source"] == "offline"
         assert "context" not in ids and "parallel" not in ids

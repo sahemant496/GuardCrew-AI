@@ -1,15 +1,26 @@
 """Read the local Windows import. Tests inject a separate fixture directory."""
 
 import json
+from typing import get_args
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from backend.models.schemas import Alert, Case, HistoryEvent, Login, User
+from backend.models.schemas import Alert, Case, HistoryEvent, Login, SignalReference, SignalType, User
 
 from backend.services import windows
 
 # Injected only in regression tests. Never select fixtures from a request or environment.
 EVENTS: Path | None = None
+
+
+def signal_reference() -> SignalReference | None:
+    """Never accept a reference list or approval decision from a submitted case."""
+    if EVENTS is None:
+        return None
+    try:
+        return SignalReference.model_validate_json((EVENTS.parents[1] / "signal_reference.json").read_bytes())
+    except (OSError, ValueError):
+        return None
 
 
 def snapshot() -> tuple[list[dict], windows.Snapshot | None]:
@@ -41,7 +52,8 @@ def user_history(user_id: str, events: list[dict] | None = None) -> list[History
     data = events if events is not None else snapshot()[0]
     if not any(e["user"] == user_id for e in data):
         raise LookupError("No imported account has this user ID.")
-    rows = [HistoryEvent.model_validate(row) for row in data if row["user"] == user_id]
+    rows = [HistoryEvent.model_validate(row) for row in data
+            if row["user"] == user_id and row["type"] not in get_args(SignalType)]
     return sorted(rows, key=lambda event: event.when, reverse=True)
 
 

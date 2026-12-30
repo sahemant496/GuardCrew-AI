@@ -1,0 +1,18 @@
+{
+  "files": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "malicious",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "benign"
+  },
+  "vpn": [
+    {
+      "user": "demo-01",
+      "country": "JP",
+      "gateway": "vpn-tokyo"
+    },
+    {
+      "user": "usr-004",
+      "country": "JP",
+      "gateway": "vpn-tokyo"
+    }
+  ]
+}

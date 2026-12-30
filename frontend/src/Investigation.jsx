@@ -12,6 +12,9 @@ function Timeline({items}) {
         <time>{stamp(event.time)}</time>
       </div>
       <p>{[event.id,event.city||event.country,event.device,event.ip_address,event.country==null&&event.account_activity].filter(Boolean).join(' · ')}</p>
+      {event.sha256&&<small>SHA-256 · {event.sha256}</small>}
+      {event.bytes_sent!=null&&<small>{event.bytes_sent} bytes sent · Baseline {event.baseline_bytes??'unavailable'}</small>}
+      {event.gateway&&<small>Gateway · {event.gateway}</small>}
     </li>)}</ol>
 }
 
@@ -79,9 +82,11 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
     past.some(e=>e[field]?.trim())?'Previously seen':'Insufficient history'
   return <div className="detail-body">
     <section className="score">
-      <div><h4>Calculated Risk Score</h4><strong className={r.risk_level}>{r.score}</strong> / 100</div>
+      <div><h4>{r.identity_score!=null?'Combined Risk Score':'Calculated Risk Score'}</h4><strong className={r.risk_level}>{r.score}</strong> / 100</div>
       <div><Risk value={r.risk_level}/><small>{r.recent_failures} failures · 10 min</small></div>
     </section>
+    {r.identity_score!=null&&<p className="notice">Identity subtotal {r.identity_score} · Combined score capped at 100.
+      {' '}Correlated file signals count once.</p>}
     {warning&&<p className="notice">{warning}</p>}
     {r.country==null&&<p className="notice">Only the failed sign-in rule can score here. A low score cannot confirm a safe login.</p>}
     {r.priority!==r.risk_level&&<p className="notice">Review priority · <strong>{title(r.priority)}</strong></p>}
@@ -114,11 +119,19 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
     <section className="findings">
       <h4>Investigation Findings</h4>
       {r.findings.map(item=><div className="finding" key={item.rule}>
-        <div className="between"><strong>{ruleNames[item.rule]||title(item.rule)}</strong><b>+{item.points} points</b></div>
+        <div className="between"><strong>{ruleNames[item.rule]||title(item.rule)}</strong><b>{item.points>0?'+':''}{item.points} points</b></div>
+        {item.agent&&<small>{item.agent} · {item.event_ids.join(', ')}</small>}
         <p>{item.reason}</p>
-        <details><summary>{item.event_ids.length} supporting events <ChevronDown size={13}/></summary>{item.event_ids.join(', ')}</details>
+        {!item.agent&&<details><summary>{item.event_ids.length} supporting events <ChevronDown size={13}/></summary>{item.event_ids.join(', ')}</details>}
       </div>)}
       {!r.findings.length&&<p>No detection rule matched the supplied events.</p>}
+      {r.identity_score!=null&&<h4>Specialist evidence</h4>}
+      {r.identity_score!=null&&workflow?.agents.flatMap(a=>(a.checks||[]).map((c,i)=>
+        <article className="signal-check" key={a.agent+i}>
+          <strong>{ruleNames[c.rule]} · {title(c.result)}</strong>
+          <p>{c.reason}</p><small>{c.event_ids.join(', ')}</small>
+        </article>))}
+      {r.gaps.length>0&&<h4>Evidence gaps</h4>}
       {r.gaps.map(gap=><p className="notice" key={gap}>{gap}</p>)}
     </section>
     <AnalystBrief brief={r.analyst_brief}/>

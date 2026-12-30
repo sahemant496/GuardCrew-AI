@@ -129,7 +129,7 @@ export function AlertsTable({alerts,open,all=false,initial='ALL',query='',setQue
           <span>{a.username}{a.investigated&&<CheckCheck className="green" size={14} aria-label="Reviewed"/>}</span>
           <small>{a.country==null?stamp(a.time)+' UTC · ':''}{alertName(a)}</small></button></td>
         {all&&<><td className="city">{a.country?[a.city,a.country].join(', '):a.activity_label}</td><td className="time">{stamp(a.time)}</td></>}
-        <td className="severity"><Risk value={a.risk_level}/>{a.history_status==='INSUFFICIENT_HISTORY'&&<small>Partial</small>}</td>
+        <td className="severity"><Risk value={a.risk_level}/>{a.has_gaps&&<small>Partial</small>}</td>
         <td className="points"><code className={a.risk_level}>{a.score}</code></td>
         <td className="action"><button className="investigate" onClick={()=>open(a)} disabled={view?.busy&&view.id===a.alert_id&&!view.automatic}
           aria-label={'Investigate '+a.username} title={a.investigated?'Save another investigation':'Investigate and save report'}>

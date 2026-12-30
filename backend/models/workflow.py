@@ -5,12 +5,19 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StrictBool, model_validator
 
-from backend.models.schemas import Event, HistoryEvent, NonBlank, Report
+from backend.models.schemas import Event, HistoryEvent, NonBlank, Report, SignalEvent
 
 Agent = Literal["Master", "Identity", "Endpoint", "Network", "Threat Intel", "Response"]
 Operation = Literal["approve", "reject", "execute", "verify"]
 State = Literal["not_required", "pending", "approved", "rejected", "executed", "verified", "failed"]
 Action = Literal["require_reauthentication"]
+
+
+class Check(BaseModel, extra="forbid"):
+    rule: Literal["flagged_download", "malicious_file_hash", "outbound_anomaly", "vpn_approved"]
+    result: Literal["matched", "benign", "missing", "conflict", "unverified"]
+    event_ids: list[NonBlank]
+    reason: NonBlank
 
 
 class Observation(BaseModel):
@@ -19,12 +26,24 @@ class Observation(BaseModel):
     status: Literal["complete", "review", "limited"]
     summary: NonBlank
     event_ids: list[NonBlank] = Field(min_length=1)
+    checks: list[Check] = Field(default_factory=list)
 
 
 class Execution(Observation):
     agent: Agent
     started_at: AwareDatetime
     finished_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def check_citations(self):
+        from backend.services.risk_engine import SPECIALISTS
+
+        ids = set(self.event_ids)
+        for check in self.checks:
+            if (SPECIALISTS[check.rule][1] != self.agent or not set(check.event_ids) <= ids
+                    or (not check.event_ids and check.result != "missing")):
+                raise ValueError("Invalid specialist check.")
+        return self
 
 
 class Command(BaseModel, extra="forbid"):
@@ -82,6 +101,6 @@ class Workflow(BaseModel):
 
 
 class Preview(BaseModel):
-    evidence_events: list[HistoryEvent | Event]
+    evidence_events: list[SignalEvent | HistoryEvent | Event]
     report: Report
     workflow: Workflow

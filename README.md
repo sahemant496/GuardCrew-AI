@@ -91,7 +91,7 @@ The importer considers the newest 2,000 matching records from the last 30 days. 
 
 ## 5. Interpret the evidence
 
-The Master Agent coordinates the other five Python modules on demand. Only Identity awards points. Windows imports currently support **one of the four scoring rules**. Five or more matching failures in the ten minutes before a success add 25 points. Fewer add zero. Correlation uses the exact domain and account name after trimming and case normalization. A missing or differently formatted domain can split a sequence. A low score cannot establish safety.
+The Master Agent coordinates the other five Python modules on demand. Identity supplies the Windows score. Windows imports currently support **one of the four original scoring rules**. Five or more matching failures in the ten minutes before a success add 25 points. Fewer add zero. Correlation uses the exact domain and account name after trimming and case normalization. A missing or differently formatted domain can split a sequence. A low score cannot establish safety.
 
 | Role | What this source supports |
 | --- | --- |
@@ -102,6 +102,23 @@ The Master Agent coordinates the other five Python modules on demand. Only Ident
 | Response | Manual guidance only. All response commands are blocked. |
 
 Country, source device familiarity and MFA enrollment need other evidence. These gaps remain explicit and the review priority can show `INSUFFICIENT_HISTORY` even with a numeric score of 25. The original four rules and the response simulator are covered separately by isolated regression tests.
+
+### Combined risk in fictional tests
+
+Only the test harness injects fictional events. No production switch or new importer enables these signals. The original CLI, `analyze_case` and Identity-only preview keep the four sign-in rules. Master uses the following additional checks in workflow previews and investigations with linked fixture observations.
+
+| Fictional event | Required evidence | Contribution and rationale |
+| --- | --- | --- |
+| `file_download` | Valid 64-digit hexadecimal `sha256` and a true Boolean `flagged` scanner observation | +25 from Endpoint. A scanner warning deserves review but can reflect a legitimate installer. |
+| `file_indicator` or `file_download` | Exact lowercase-normalized SHA-256 match in the fictional malicious list | +60 from Threat Intelligence. An exact known indicator warrants high review priority even when execution is unknown. |
+| `outbound_transfer` | Integer `bytes_sent` at least 100,000,000 and at least five times positive `baseline_bytes` for a comparable 15-minute interval | +25 from Network. Both floors reduce alerts from small spikes. Authorization remains unknown. |
+| `vpn_connection` | At the login instant, `active` true and the exact user, `gateway` and login `country` in the test approval list | −30 from Network only when Identity charged +30 for a new country. The route explains that clue alone. |
+
+Each event needs a unique ID, offset timestamp and the login's exact user, session and device. The window includes the login instant and the following 15 minutes. A submitted verdict name, point value or approval flag cannot supply a reference match. See [fictional reference data](backend/tests/fixtures/signal_reference.json) and [test cases](backend/tests/test_signals.py).
+
+Master counts each family once per investigation. The strongest file result wins across the session. A transfer carrying the same `sha256` as a flagged or malicious file earns no additional points. Unlinked transfers can contribute independently. Master applies the VPN adjustment before capping the sum at 100. Bands remain LOW below 25, MEDIUM from 25 to 59 and HIGH from 60. These policy weights are illustrative and uncalibrated.
+
+Combined reports expose the original `identity_score`, final `score`, attributed findings and `evidence.signal_ids`. Workflow checks distinguish matched, benign, missing, unverified and conflicting evidence. Missing evidence adds no points. Opposing scanner decisions for one hash cancel the scanner contribution. A conflicting VPN route earns no offset. A scanner and reference disagreement adds a gap while the positive signal remains visible. An unknown hash has no reference verdict. Dashboard `has_gaps` tracks report gaps separately from severity. Original reports without linked specialist observations retain their shape. The test workflow records unavailable checks separately.
 
 ## 6. Troubleshooting and data handling
 

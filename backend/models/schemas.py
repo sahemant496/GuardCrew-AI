@@ -2,10 +2,10 @@
 
 import re
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, PrivateAttr, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, PrivateAttr, StrictBool, model_validator
 
 NonBlank = Annotated[str, Field(pattern=r"\S")]
 RiskLevel = Literal["HIGH", "MEDIUM", "LOW"]
@@ -45,6 +45,33 @@ class Event(BaseModel, frozen=True):
         return self._when
 
 
+SignalType = Literal["file_download", "file_indicator", "outbound_transfer", "vpn_connection"]
+ByteCount = Annotated[int, Field(strict=True, ge=0, le=2**63 - 1)]
+
+
+class SignalEvent(Event):
+    """Optional observations in fictional streams only. Absent fields are unknown."""
+
+    type: SignalType
+    sha256: str | None = Field(default=None, pattern=r"^[a-fA-F0-9]{64}$")
+    flagged: StrictBool | None = None
+    bytes_sent: ByteCount | None = None
+    baseline_bytes: ByteCount | None = None
+    gateway: NonBlank | None = None
+    active: StrictBool | None = None
+
+
+class VPNRoute(BaseModel, extra="forbid"):
+    user: NonBlank
+    country: NonBlank
+    gateway: NonBlank
+
+
+class SignalReference(BaseModel, extra="forbid"):
+    files: dict[Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")], Literal["malicious", "benign"]]
+    vpn: list[VPNRoute]
+
+
 class Login(Event):
     """Only a complete successful login can be the subject of a case."""
 
@@ -64,13 +91,15 @@ class Case(BaseModel, extra="forbid"):
     """One login and its independent set of supporting events."""
 
     login: Login
-    events: list[Event]
+    events: list[SignalEvent | Event]
 
     @model_validator(mode="after")
     def unique_ids(self) -> Self:
         """Reject ambiguous evidence, including a repeated copy of the login."""
         seen = {self.login.id}
         for event in self.events:
+            if event.type in get_args(SignalType) and not isinstance(event, SignalEvent):
+                raise ValueError("Invalid specialist evidence.")
             if event.id in seen:
                 raise ValueError("Each event must have a unique ID.")
             seen.add(event.id)
@@ -81,6 +110,8 @@ class Finding(BaseModel):
     """Explain a single rule and link it to the source events."""
 
     rule: str
+    agent: Literal["Identity", "Endpoint", "Network", "Threat Intel"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
     points: int
     reason: NonBlank
     event_ids: list[NonBlank] = Field(min_length=1)
@@ -93,12 +124,14 @@ class Evidence(BaseModel):
     failure_ids: list[str]
     mfa_change_ids: list[str]
     unlinked_mfa_ids: list[str] = Field(default_factory=list)
+    signal_ids: list[NonBlank] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class Report(BaseModel):
     """A read-only investigation cannot claim to have taken an action."""
 
-    agent: Literal["Identity Agent"] = "Identity Agent"
+    agent: Literal["Identity Agent", "Master Agent"] = "Identity Agent"
+    identity_score: int | None = Field(default=None, exclude_if=lambda v: v is None)
     alert_id: str
     user: str
     session: str | None
@@ -120,16 +153,25 @@ class Report(BaseModel):
     @model_validator(mode="after")
     def consistent_assessment(self) -> Self:
         """Reject damaged snapshots without changing historical scores."""
-        from backend.services.risk_engine import POINTS, classify_score
+        from backend.services.risk_engine import POINTS, SPECIALISTS, classify_score
 
         rules = {item.rule for item in self.findings}
         band = classify_score(self.score)
         priority = "INSUFFICIENT_HISTORY" if (
             self.history_status == "INSUFFICIENT_HISTORY" and band != "HIGH"
         ) else band
+        combined = self.agent == "Master Agent"
+        expected = {k: (v, "Identity" if combined else None) for k, v in POINTS.items()}
+        if combined:
+            expected.update(SPECIALISTS)
+        subtotal = sum(f.points for f in self.findings if f.rule in POINTS)
         if (len(rules) != len(self.findings)
-                or any(POINTS.get(item.rule) != item.points for item in self.findings)
-                or self.score != sum(item.points for item in self.findings)
+                or combined != bool(self.evidence.signal_ids)
+                or self.identity_score != (subtotal if combined else None)
+                or any(expected.get(item.rule) != (item.points, item.agent) for item in self.findings)
+                or ("vpn_approved" in rules and "new_country" not in rules)
+                or {"flagged_download", "malicious_file_hash"} <= rules
+                or self.score != min(100, sum(item.points for item in self.findings))
                 or self.risk_level != band or self.priority != priority):
             raise ValueError("Inconsistent risk assessment.")
         return self
@@ -212,7 +254,7 @@ class SavedReport(Report):
 
     report_id: UUID
     investigated_at: AwareDatetime
-    evidence_events: list[HistoryEvent | Event]
+    evidence_events: list[SignalEvent | HistoryEvent | Event]
     evidence_source: EvidenceSource = "unknown"
     # Historical SQLite records predate optional analyst briefs.
     analyst_brief: AnalystBrief | None = None
@@ -223,6 +265,19 @@ class SavedReport(Report):
         ids = {event.id for event in self.evidence_events}
         cited = {i for group in self.evidence.model_dump().values() for i in group}
         references = [*self.findings, *(self.analyst_brief.review_points if self.analyst_brief else [])]
+        if self.evidence.signal_ids:
+            from backend.services.risk_engine import SIGNAL_SOURCES, linked_signals
+            rows = linked_signals(self, self.evidence_events)
+            if (self.evidence_source not in {"stream", "case"}
+                    or [e.id for e in rows] != self.evidence.signal_ids):
+                raise ValueError("Invalid specialist evidence.")
+            for item in self.findings:
+                if item.rule in SIGNAL_SOURCES:
+                    valid = {e.id for e in rows if e.type in SIGNAL_SOURCES[item.rule]}
+                    if (item.event_ids[0] != self.alert_id or len(item.event_ids) < 2
+                            or len(set(item.event_ids)) != len(item.event_ids)
+                            or not set(item.event_ids[1:]) <= valid):
+                        raise ValueError("Invalid specialist finding citations.")
         if (ids != cited | {self.alert_id} or len(ids) != len(self.evidence_events)
                 or any(event.user != self.user for event in self.evidence_events)
                 or any(not set(item.event_ids) <= ids for item in references)):
@@ -253,6 +308,7 @@ class DashboardAlert(Alert):
     score: int
     priority: Priority
     history_status: HistoryStatus
+    has_gaps: bool
     rules: list[str]
     investigated: bool
     activity_label: str = ""

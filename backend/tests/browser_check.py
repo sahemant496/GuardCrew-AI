@@ -16,6 +16,8 @@ from backend.tests import EVENTS
 from backend.tests.test_windows import row
 from backend.import_windows import save
 from backend.services.report_store import ReportStore
+from backend.services import event_store
+from backend.tests.test_signals import BAD, DOWNLOAD, TRANSFER, VPN
 
 
 def run_browser_check() -> None:
@@ -49,6 +51,16 @@ def run_browser_check() -> None:
                               BEGIN DELETE FROM simulated_sessions WHERE report_id = NEW.report_id; END""")
             subprocess.run(["node", "checks/dashboard.mjs", str(port)], cwd=frontend,
                            check=True, timeout=150)
+            rows, _ = event_store.snapshot()
+            for alert, observations in (("evt-00122", [VPN, TRANSFER, DOWNLOAD]),
+                                        ("evt-00218", [BAD, dict(DOWNLOAD, sha256=BAD["sha256"])])):
+                login = next(e for e in rows if e["id"] == alert)
+                for i, observation in enumerate(observations):
+                    rows.append({**login, **observation, "id": f"{alert}-signal-{i}"})
+            with (patch.object(event_store, "snapshot", return_value=(rows, None)),
+                  patch.object(main, "store", ReportStore(Path(directory) / "signals.sqlite3"))):
+                subprocess.run(["node", "checks/signals.mjs", str(port)], cwd=frontend,
+                               check=True, timeout=90)
             # Use a different private database for the Windows dashboard contract.
             snapshot = Path(directory) / "windows.json"
             with (patch("backend.services.event_store.EVENTS", None),

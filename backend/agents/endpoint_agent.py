@@ -1,7 +1,28 @@
 """Compare device history using only simulated authentication telemetry."""
 
-from backend.models.schemas import Case, HistoryEvent, Report
-from backend.models.workflow import Observation
+from backend.models.schemas import Case, HistoryEvent, Report, SignalEvent
+from backend.models.workflow import Check, Observation
+
+
+def downloads(events: list[SignalEvent]) -> list[Check]:
+    groups = {}
+    for e in events:
+        if e.type == "file_download":
+            groups.setdefault(e.sha256.lower() if e.sha256 else None, []).append(e)
+    checks = []
+    for digest, rows in groups.items():
+        flags = {e.flagged for e in rows if e.flagged is not None}
+        if not digest or not flags:
+            result, reason = "missing", "Download lacks a file hash or a scanner decision."
+        elif len(flags) > 1:
+            result, reason = "conflict", "Scanner decisions disagree for the same file."
+        elif True in flags:
+            result, reason = "matched", "The endpoint scanner flagged a downloaded file."
+        else:
+            result, reason = "benign", "The scanner did not flag this download."
+        checks.append(Check(rule="flagged_download", result=result, reason=reason,
+                            event_ids=[e.id for e in rows]))
+    return checks
 
 
 def inspect(case: Case, report: Report, details: dict[str, HistoryEvent]) -> Observation:

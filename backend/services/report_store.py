@@ -105,6 +105,13 @@ class ReportStore:
         try:
             flow = Workflow.model_validate_json(row[0])
             report = SavedReport.model_validate_json(row[1])
+            for finding in report.findings:
+                if finding.agent and finding.agent != "Identity":
+                    supported = {i for run in flow.agents if run.agent == finding.agent
+                                 for check in run.checks if check.rule == finding.rule and check.result == "matched"
+                                 for i in check.event_ids}
+                    if not set(finding.event_ids[1:]) <= supported:
+                        raise InvalidSnapshot
             if (flow.report_id != report_id or report.report_id != report_id
                     or flow.session != report.session or flow.user != report.user
                     or flow.alert_id != report.alert_id

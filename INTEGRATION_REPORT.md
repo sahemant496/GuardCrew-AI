@@ -1,6 +1,49 @@
 # GuardCrew AI integration report
 
-The dashboard displays Identity's calculated score and the six agents' recorded observations. The original rule weights, thresholds and CLI report format are unchanged. All verification used fictional records, temporary SQLite databases and local services. No Windows Security log was read, external intelligence queried or real response executed.
+Master now combines Identity, Endpoint, Network and Threat Intelligence evidence in fictional investigations. The original Identity weights, thresholds and CLI report format are unchanged. All verification used fictional records, temporary SQLite databases and local services. No Windows Security log was read, external intelligence queried or real response executed.
+
+## Combined assessment in the test harness
+
+Master keeps the Identity subtotal, checks each specialist's evidence IDs against the linked events for that rule and computes the final score in `backend/services/risk_engine.py`. The alert table, preview, saved report, response proposal and offline brief use this assessment. The drawer shows each contributing agent, signed points, reason and IDs. The timeline preserves the cited inputs. A separate section shows checks that added no points, including missing or conflicting evidence.
+
+| Signal | Policy and observed outcome |
+| --- | --- |
+| Suspicious download | +25 for a scanner flag with a valid SHA-256. A warning merits review but may be a false positive. The standalone test scored 25 MEDIUM. Adding it to the 100-point case retained the finding and capped the total at 100. |
+| Known malicious file | +60 for an exact fictional reference match. A known indicator warrants high priority without proving execution. The test scored 60 HIGH even with a duplicate download or correlated transfer. |
+| Unusual outbound traffic | +25 for at least 100 MB and at least five times the supplied positive 15-minute baseline. This requires both material volume and relative deviation. The boundary test scored 25 MEDIUM. One byte below the absolute floor scored zero. |
+| Legitimate VPN | −30 only against an existing new-country finding. An active route at login must match the fictional account, gateway and country approval. The country-only case dropped from 30 to 0 LOW. A conflicting route retained 30. |
+
+The weights are illustrative review policy. They have no statistical calibration. The evidence window includes sign-in through 15 minutes, with exact account, session and device matching. The VPN check uses the sign-in instant. Submitted verdict labels and approval flags do not authorize deductions. All checks are deterministic, and combined briefs stay offline.
+
+**Correlation and uncertainty.** Each family scores once. The strongest file observation wins across the session, even for different files. An outbound transfer tagged with an already flagged or malicious hash adds nothing. Without a shared hash, the engine cannot infer file correlation. The final score is capped at 100 after adjustments. Missing checks, unknown hashes and conflicts remain visible separately from the numeric band. Opposing scanner decisions withhold scanner points. An independent malicious match survives a negative scan with an explicit disagreement gap. A specialist failure preserves independent contributions. An unavailable Identity scorer prevents a report.
+
+### Browser traces with additional fictional events
+
+The harness added events in memory after the original six-alert checks. Chrome compared the alert row, preview, saved findings, agent labels, signed points, event IDs, reviewed badge and reopened API response.
+
+| Login | Calculation | Result |
+| --- | --- | --- |
+| `evt-00122` | New country 30 + flagged download 25 + independent outbound anomaly 25 − approved VPN 30 | **50 MEDIUM** |
+| `evt-00218` | Six failures 25 + malicious hash 60. The scanner flag for the same file added zero. | **85 HIGH** |
+
+### Current verification results
+
+| Check | Result |
+| --- | --- |
+| Python unit and API suite | 97 passed, including all 87 earlier tests |
+| Frontend unit tests | 8 passed, including all 7 earlier tests |
+| Vite production build | Passed |
+| Chrome via `python -m backend.tests.browser_check` | Passed original dashboard, combined fixture and mock Windows suites, including mobile checks |
+| Scenario matrix | 29 PASS and 9 BLOCKED across 38 scenarios. All assertions passed. SQLite integrity checks passed with 53 matching reports, workflows and creation audits. |
+| Original suspicious CLI case | 100 HIGH with an empty action list |
+
+Combined-report tests rejected malformed fields, duplicate IDs, misattributed citations and damaged saved evidence. Rejection blocked execution. Approval, execution and verification each required separate confirmation in the simulator. The original combined report remained unchanged.
+
+**Remaining limits.** The nine unsupported scenarios are scheduled backup authorization, privileged role changes, multi-alert incident linking, impossible travel, generic bulk transfers without comparative telemetry, atypical hours, MFA disablement, sensitive asset context and contradictory device evidence. The harness supplies scanner decisions, file indicators, VPN approvals and traffic baselines. GuardCrew does not scan files, learn baselines, query a VPN service or download threat feeds. Windows imports still support only the failed-login rule. See the [fixture contract](README.md#combined-risk-in-fictional-tests).
+
+## Original integration baseline
+
+The following trace and results describe the original login-only fixtures before adding specialist observations.
 
 ## Findings and changes
 
@@ -43,7 +86,7 @@ The failure finding cited `evt-00212` through `evt-00217`. Each rule contributes
 
 Rejection left the simulated session table empty and a later execution request returned HTTP 409. Approval alone wrote no session. Execution required fresh confirmation and wrote only to the disposable simulator. Verification independently read the session. Chrome displayed both success and failure, including a test where a SQLite trigger removed one fictional session before verification. The saved high-risk report remained unchanged. Windows response requests returned HTTP 403.
 
-## Verification results
+## Previous verification results
 
 Baseline checks passed 84 Python tests, six frontend tests, the build and both browser suites. Final checks ran from the project root using the virtual environment.
 
@@ -60,6 +103,6 @@ Baseline checks passed 84 Python tests, six frontend tests, the build and both b
 
 The six agents are deterministic Python functions. The offline brief uses predefined wording. No generative model reasoned about these events. Legacy provider tests used mocks. The response simulator uses a fictional operator alias without authentication.
 
-The 13 unsupported scenarios cover VPN approval, flagged downloads, malicious file indicators, unusual outbound traffic, scheduled backups, role changes, incident linking, impossible travel, bulk transfers, unusual hours, MFA disablement, sensitive assets and contradictory device evidence. The matrix checks the underlying login rules in these cases. It cannot establish detection of the additional signals.
+The previous matrix marked 13 scenarios unsupported. The four new checks above now exercise typed observations in place of the old unverified labels. The other nine still exercise only their underlying login rules.
 
 Windows imports lack country, source device identity and linked MFA evidence. Only the failure rule can score, so the maximum for this source is 25. The dashboard starts empty without a user import. A preview and a later save are separate reads, so a new import can change the saved result. Older reports may lack verified directory details or a workflow. Treat saved aliases and downloads as sensitive. Scores prioritize review and do not establish compromise or safety.
