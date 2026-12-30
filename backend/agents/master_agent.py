@@ -36,11 +36,11 @@ def bounded(function, *args):
         raise
 
 
-def verified_details(case: Case, ids: set[str]) -> dict[str, HistoryEvent]:
+def verified_details(case: Case, ids: set[str], events: list[dict] | None) -> dict[str, HistoryEvent]:
     """Join only exact matches, excluding unrelated users and events outside the windows."""
     selected = {e.id: e for e in [case.login, *case.events] if e.id in ids}
     try:
-        rows = user_history(case.login.user)
+        rows = user_history(case.login.user, events)
     except LookupError:
         return {}
     return {row.id: row for row in rows if row.id in selected and all(
@@ -49,7 +49,7 @@ def verified_details(case: Case, ids: set[str]) -> dict[str, HistoryEvent]:
     )}
 
 
-def investigate(case: Case, *, stream: bool) -> Preview:
+def investigate(case: Case, *, stream: bool, events: list[dict] | None = None) -> Preview:
     """Pass validated evidence to specialists, then combine their cited observations."""
     started = datetime.now(UTC)
     runs: list[Execution] = []
@@ -74,7 +74,7 @@ def investigate(case: Case, *, stream: bool) -> Preview:
     ))
     requests = list(report.gaps)
     try:
-        details = bounded(verified_details, case, ids) if stream else {}
+        details = bounded(verified_details, case, ids, events) if stream else {}
     except Exception:
         details = {}
     if stream and ids.difference(details):
@@ -107,7 +107,8 @@ def investigate(case: Case, *, stream: bool) -> Preview:
         status="review" if review else "limited" if limited or requests else "complete",
         summary=summary, event_ids=sorted(ids),
     ))
-    return Preview(report=report, workflow=Workflow(
+    evidence = [details.get(e.id, e) for e in [case.login, *case.events] if e.id in ids]
+    return Preview(report=report, evidence_events=evidence, workflow=Workflow(
         alert_id=report.alert_id, session=report.session, user=report.user,
         agents=[runs[-1], *runs[:-1]], state="pending" if pending else "not_required",
         evidence_requests=requests,

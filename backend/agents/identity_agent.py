@@ -69,10 +69,10 @@ def analyze_case(case: Case) -> Report:
     )
 
 
-def resolve_alert(alert: str | Login) -> Case:
+def resolve_alert(alert: str | Login, events: list[dict] | None = None) -> Case:
     """Build the same case for API persistence and offline investigations."""
     source = alert if isinstance(alert, str) else alert.model_dump()
-    return validate_case(retrieve_case(source))
+    return validate_case(retrieve_case(source, events))
 
 
 def analyze_alert(alert: str | Login) -> Report:

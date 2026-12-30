@@ -73,18 +73,18 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
   const login=index.get(r.alert_id)
   const events=r.evidence_events.map(e=>({...index.get(e.id),...e})).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
   const past=events.filter(e=>r.evidence.history_ids.includes(e.id))
-  // Match the engine's raw comparisons. Blank fields cannot establish familiarity.
+  // Identity owns the comparison verdict. Prior values are for display only.
   const countries=[...new Set(past.map(e=>e.country?.trim().toUpperCase()).filter(Boolean))]
-  const devices=[...new Set(past.map(e=>e.device).filter(value=>value?.trim()))]
-  const known = (list,value) => !list.length?'Insufficient history':list.includes(value)?'Previously seen':'Unfamiliar'
+  const comparison = field => r.findings.some(item=>item.rule==='new_'+field)?'Unfamiliar':
+    past.some(e=>e[field]?.trim())?'Previously seen':'Insufficient history'
   return <div className="detail-body">
     <section className="score">
       <div><h4>Calculated Risk Score</h4><strong className={r.risk_level}>{r.score}</strong> / 100</div>
-      <div><Risk value={r.priority}/><small>{r.recent_failures} failures · 10 min</small></div>
+      <div><Risk value={r.risk_level}/><small>{r.recent_failures} failures · 10 min</small></div>
     </section>
     {warning&&<p className="notice">{warning}</p>}
     {r.country==null&&<p className="notice">Only the failed sign-in rule can score here. A low score cannot confirm a safe login.</p>}
-    {r.country!=null&&r.priority!==r.risk_level&&<p className="notice">Score band is {title(r.risk_level)}. Comparison history is incomplete.</p>}
+    {r.priority!==r.risk_level&&<p className="notice">Review priority · <strong>{title(r.priority)}</strong></p>}
     {workflow&&!split&&<Pipeline flow={workflow} compact/>}
     {workflow?.report_id&&<ResponsePanel flow={workflow} onChange={onChange}/>}
     {r.country==null?<div className="facts">
@@ -101,11 +101,11 @@ function ReportBody({report:r,history,warning,preview,open,workflow,split,onChan
         <h4>Device Information</h4>
         <strong>{[login?.operating_system,login?.browser].filter(Boolean).join(' · ')||r.device||'Windows logon'}</strong>
         <code>{r.device||'Source device unavailable'}</code>
-        <small className={known(devices,r.device)==='Unfamiliar'?'red':''}>{known(devices,r.device)}</small>
+        <small className={comparison('device')==='Unfamiliar'?'red':''}>{comparison('device')}</small>
       </section>
       <section className="location">
         <div className="between"><h4>Location Analysis</h4><code>{login?.ip_address}</code></div>
-        <p>{[login?.city,countryName(r.country.trim().toUpperCase())].filter(Boolean).join(', ')} · {known(countries,r.country.trim().toUpperCase())}</p>
+        <p>{[login?.city,countryName(r.country.trim().toUpperCase())].filter(Boolean).join(', ')} · {comparison('country')}</p>
         <small>Prior countries · {countries.map(countryName).join(', ')||'Unavailable'}</small>
       </section>
     </div>}

@@ -212,7 +212,7 @@ class SavedReport(Report):
 
     report_id: UUID
     investigated_at: AwareDatetime
-    evidence_events: list[Event]
+    evidence_events: list[HistoryEvent | Event]
     evidence_source: EvidenceSource = "unknown"
     # Historical SQLite records predate optional analyst briefs.
     analyst_brief: AnalystBrief | None = None
@@ -251,6 +251,8 @@ class DashboardAlert(Alert):
     operating_system: str
     risk_level: RiskLevel
     score: int
+    priority: Priority
+    history_status: HistoryStatus
     rules: list[str]
     investigated: bool
     activity_label: str = ""

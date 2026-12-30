@@ -23,7 +23,7 @@ export function Pipeline({flow,compact=false}){
     <div className="nodes">
       {flow.agents.map(a=>{
         const Icon=icons[a.agent]
-        const state=a.agent==='Response'&&flow.report_id&&flow.action?flow.state:a.status
+        const state=a.status
         return <button type="button" key={a.agent} aria-expanded={active===a.agent}
           onClick={()=>setActive(active===a.agent?null:a.agent)}>
           <span className="agent-icon"><Icon size={18}/></span>

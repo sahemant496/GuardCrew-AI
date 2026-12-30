@@ -11,6 +11,7 @@ import httpx
 
 from backend.agents.identity_agent import CASES, analyze_alert, load_case
 from backend.main import app
+from backend.services import event_store
 from backend.tests import EVENTS
 from backend.services.report_store import ReportStore
 
@@ -66,6 +67,45 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("SIM-01", flow["agents"][4]["summary"])
         self.assertEqual((await self.client.get("/workflows")).json(), [])
         self.assertEqual((await self.client.get("/reports")).json(), [])
+
+    async def test_single_snapshot_and_changed_evidence(self):
+        """Alter only fictional context and compare the table, agents and stored timeline."""
+        rows, _ = event_store.snapshot()
+        alert = "evt-00218"
+        failures = analyze_alert(alert).evidence.failure_ids
+        for count, score, band in [(4, 0, "LOW"), (5, 25, "MEDIUM"), (6, 25, "MEDIUM")]:
+            subset = [r for r in rows if r["id"] not in failures[count:]]
+            with self.subTest(count=count), patch.object(event_store, "snapshot",
+                                                         return_value=(subset, None)) as read:
+                dashboard = (await self.client.get("/dashboard")).json()
+                row = next(a for a in dashboard["alerts"] if a["alert_id"] == alert)
+                self.assertFalse(row["investigated"], "Changed evidence needs a new review")
+                preview = (await self.client.get("/workflows/preview/" + alert)).json()
+                flow = await self.save(alert)
+                self.assertEqual(read.call_count, 3)
+                for result in (row, preview["report"], self.report):
+                    self.assertEqual((result["score"], result["risk_level"], result["priority"]),
+                                     (score, band, band))
+                self.assertEqual(self.report["evidence"]["failure_ids"], failures[:count])
+                self.assertEqual(preview["evidence_events"], self.report["evidence_events"])
+                ids = {e["id"] for e in preview["evidence_events"]}
+                self.assertEqual(ids, set(flow["agents"][0]["event_ids"]))
+                self.assertEqual(flow["state"], "pending" if score else "not_required")
+                self.assertEqual(self.report["actions_taken"], [])
+        with patch.object(event_store, "snapshot", side_effect=AssertionError):
+            reopened = (await self.client.get("/reports/" + self.report["report_id"])).json()
+        self.assertEqual(reopened, self.report)
+        login = next(e for e in reopened["evidence_events"] if e["id"] == alert)
+        self.assertIn(login["ip_address"], flow["agents"][3]["summary"])
+        self.assertEqual(self.sessions(), [])
+
+    async def test_duplicate_context_cannot_supply_fifth_failure(self):
+        case = load_case(CASES / "retries.json")
+        failures = [e for e in case["events"] if e["type"] == "login_failure"]
+        case["events"] = [*failures[:4], failures[0]]
+        self.assertEqual((await self.client.post("/investigate", json=case)).status_code, 422)
+        self.assertEqual((await self.client.get("/reports")).json(), [])
+        self.assertEqual((await self.client.get("/workflows")).json(), [])
 
     async def test_case_isolation_and_high_risk(self):
         """No directory enrichment or automated response even for a 100-point case."""

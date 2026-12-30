@@ -14,11 +14,13 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
     for event in events:
         per_user.setdefault(event["user"], []).append(event)
     by_id = {event["id"]: event for event in events}
-    completed, reviewed = store.investigation_counts()
+    source = "windows" if event_store.EVENTS is None else "stream"
+    completed, reviewed = store.investigation_counts(source, by_id)
     alerts = []
     for alert in list_alerts(events):
         login = by_id[alert.alert_id]
         preview = analyze_case(validate_case(case_for(login, per_user[login["user"]])))
+        previous = reviewed.get(alert.alert_id)
         alerts.append(DashboardAlert(
             **alert.model_dump(),
             activity_label=login["account_activity"],
@@ -28,8 +30,12 @@ def dashboard_snapshot(store: ReportStore) -> Dashboard:
             operating_system=login["operating_system"],
             risk_level=preview.risk_level,
             score=preview.score,
+            priority=preview.priority,
+            history_status=preview.history_status,
             rules=[item.rule for item in preview.findings],
-            investigated=(alert.alert_id, alert.user) in reviewed,
+            investigated=(previous is not None and previous.user == preview.user
+                          and previous.evidence == preview.evidence and previous.score == preview.score
+                          and previous.priority == preview.priority),
         ))
     activity = [
         LoginActivity.model_validate(event) for event in events

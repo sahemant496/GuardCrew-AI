@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StrictBool, model_validator
 
-from backend.models.schemas import NonBlank, Report
+from backend.models.schemas import Event, HistoryEvent, NonBlank, Report
 
 Agent = Literal["Master", "Identity", "Endpoint", "Network", "Threat Intel", "Response"]
 Operation = Literal["approve", "reject", "execute", "verify"]
@@ -82,5 +82,6 @@ class Workflow(BaseModel):
 
 
 class Preview(BaseModel):
+    evidence_events: list[HistoryEvent | Event]
     report: Report
     workflow: Workflow

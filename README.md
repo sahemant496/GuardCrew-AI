@@ -113,6 +113,15 @@ Country, source device familiarity and MFA enrollment need other evidence. These
 
 ## Local API and verification
 
+Each alert in `GET /dashboard` carries the Identity score, severity (`risk_level`),
+review priority and history status. A changed evidence set returns the sign-in to
+pending review. The workflow preview returns `report`, `workflow` and
+`evidence_events` from one snapshot. New saved reports retain the verified
+event details used by the agents, including any available source aliases.
+Older reports remain readable. The workflow nodes show the original agent
+observations. The separate response panel shows the current decision and
+verification state in isolated simulator tests. See the [integration report](INTEGRATION_REPORT.md).
+
 The Master records `evidence_requests` in each new workflow for missing evidence and manual follow-up. It does not initiate collection. Each local agent call has a two-second wait limit. A failed specialist appears as limited, while an unavailable Identity scorer prevents report creation. The Windows workflow remains read-only. See [the audit](AUDIT_REPORT.md) for scope and measured results.
 
 [Swagger documentation](http://127.0.0.1:8001/docs) · [API schema](http://127.0.0.1:8001/openapi.json)

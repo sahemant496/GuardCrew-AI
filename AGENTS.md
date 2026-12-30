@@ -131,6 +131,11 @@ reports, even for one case.
 
 - `GET /workflows/preview/{alert_id}` runs all agents offline without saving a
   workflow. Keep the Identity-only preview and command line compatible.
+  Return `evidence_events` from the same snapshot as the agent observations.
+  Keep verified details with new saved events and support older core events.
+  Dashboard alerts expose `priority` and `history_status` separately from
+  `risk_level`. Changed evidence must reopen review even when the score is unchanged.
+  Display agent execution status separately from simulated response state.
 - Save new workflows in the report creation transaction. Keep scores and
   `actions_taken` immutable when processing a proposal.
 - Only the simulator can change response state. Require explicit human input

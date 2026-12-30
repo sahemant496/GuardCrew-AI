@@ -9,9 +9,9 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from backend.agents.response_agent import transition
-from backend.models.workflow import Command, Operation, Workflow
+from backend.models.workflow import Command, Operation, Preview, Workflow
 from backend.models.schemas import (
-    AnalystBrief, AuditRecord, Case, EvidenceSource, Report, ReportSummary, SavedReport,
+    AnalystBrief, AuditRecord, EvidenceSource, ReportSummary, SavedReport,
 )
 
 from backend.services.windows import ROOT
@@ -71,29 +71,25 @@ class ReportStore:
         with self.connection() as db:
             db.execute("SELECT report_id FROM reports LIMIT 1").fetchone()
 
-    def save(self, case: Case, report: Report, brief: AnalystBrief | None = None,
-             *, evidence_source: EvidenceSource = "case", workflow: Workflow | None = None) -> SavedReport:
-        """Commit the report and creation audit together, excluding unrelated events."""
-        evidence = report.evidence
-        ids = set(evidence.history_ids + evidence.failure_ids + evidence.mfa_change_ids
-                  + evidence.unlinked_mfa_ids)
+    def save(self, run: Preview, brief: AnalystBrief, *, evidence_source: EvidenceSource) -> SavedReport:
+        """Commit exactly the evidence used by the agents with the workflow and audit."""
+        workflow = run.workflow
         saved = SavedReport(
-            **report.model_dump(),
+            **run.report.model_dump(),
             report_id=uuid4(),
             investigated_at=datetime.now(UTC),
             analyst_brief=brief,
             evidence_source=evidence_source,
-            evidence_events=[case.login, *(event for event in case.events if event.id in ids)],
+            evidence_events=run.evidence_events,
         )
         with self.connection() as db:
             db.execute(
                 "INSERT INTO reports (report_id, investigated_at, payload) VALUES (?, ?, ?)",
                 (str(saved.report_id), saved.investigated_at.isoformat(), saved.model_dump_json()),
             )
-            if workflow:
-                snapshot = workflow.model_copy(update={"report_id": saved.report_id})
-                db.execute("INSERT INTO workflows VALUES (?, ?)",
-                           (str(saved.report_id), snapshot.model_dump_json()))
+            snapshot = workflow.model_copy(update={"report_id": saved.report_id})
+            db.execute("INSERT INTO workflows VALUES (?, ?)",
+                       (str(saved.report_id), snapshot.model_dump_json()))
             self._record(db, "POST", "/investigate", 200, saved.report_id)
         return saved
 
@@ -188,16 +184,31 @@ class ReportStore:
         except ValidationError:
             raise InvalidSnapshot from None
 
-    def investigation_counts(self) -> tuple[int, set[tuple[str, str]]]:
-        """Count all runs, but clear pending alerts only for verified stream lookups."""
+    def investigation_counts(self, source: EvidenceSource, events: dict[str, dict]) -> tuple[int, dict[str, SavedReport]]:
+        """Count all runs and match the latest source report against the current rows."""
         with self.connection() as db:
             if db.execute("SELECT 1 FROM reports WHERE NOT json_valid(payload) LIMIT 1").fetchone():
                 raise InvalidSnapshot
-            rows = db.execute(
-                "SELECT json_extract(payload, '$.alert_id'), json_extract(payload, '$.user'), "
-                "json_extract(payload, '$.evidence_source'), COUNT(*) FROM reports GROUP BY 1, 2, 3"
-            ).fetchall()
-            return sum(row[3] for row in rows), {(a, u) for a, u, src, _ in rows if src in {"stream", "windows"}}
+            total = db.execute("SELECT COUNT(*) FROM reports").fetchone()[0]
+            rows = db.execute("""
+                SELECT json_extract(payload, '$.alert_id'), payload FROM reports
+                WHERE rowid IN (
+                    SELECT MAX(rowid) FROM reports WHERE json_extract(payload, '$.evidence_source') = ?
+                    GROUP BY json_extract(payload, '$.alert_id')
+                )
+            """, (source,))
+            reviewed = {}
+            for alert_id, payload in rows:
+                if alert_id not in events:
+                    continue
+                try:
+                    saved = SavedReport.model_validate_json(payload)
+                except ValidationError:
+                    raise InvalidSnapshot from None
+                if all(e.id in events and all(events[e.id].get(k) == v for k, v in e.model_dump().items())
+                       for e in saved.evidence_events):
+                    reviewed[alert_id] = saved
+            return total, reviewed
 
     def audit_records(self, limit: int, offset: int, through_id: int | None = None) -> list[AuditRecord]:
         """Anchor pages to the first ID so logging a read cannot shift later pages."""

@@ -15,6 +15,8 @@ try{
   await page.goto('http://127.0.0.1:'+vite.httpServer.address().port)
   await page.getByText('Read-only preview',{exact:false}).waitFor()
   assert.equal(await page.locator('.score strong').innerText(),'25')
+  assert.ok(await page.locator('.score .risk.MEDIUM').isVisible())
+  await page.getByText('Insufficient history',{exact:true}).waitFor()
   assert.equal(await page.locator('.nodes button').count(),6)
   assert.equal(await page.getByText(/Human Approvals|Simulation mode|TestAccount|192\.0\.2\.19/i).count(),0)
   await page.locator('.alerts .investigate').first().click()

@@ -36,9 +36,9 @@ def list_users() -> list[User]:
     return [User.model_validate(row) for row in data]
 
 
-def user_history(user_id: str) -> list[HistoryEvent]:
+def user_history(user_id: str, events: list[dict] | None = None) -> list[HistoryEvent]:
     """Return a known account's sign-ins and follow-up activity, newest first."""
-    data, _ = snapshot()
+    data = events if events is not None else snapshot()[0]
     if not any(e["user"] == user_id for e in data):
         raise LookupError("No imported account has this user ID.")
     rows = [HistoryEvent.model_validate(row) for row in data if row["user"] == user_id]
@@ -74,9 +74,10 @@ def case_for(login: dict, events: list[dict]) -> dict:
     return {"login": login, "events": context}
 
 
-def retrieve_case(alert: str | dict) -> dict:
+def retrieve_case(alert: str | dict, events: list[dict] | None = None) -> dict:
     """Resolve a saved event ID or enrich an incoming login from the same snapshot."""
-    events, _ = snapshot()
+    if events is None:
+        events, _ = snapshot()
     if EVENTS is None and not isinstance(alert, str):
         raise ValueError("Select an imported Windows record ID.")
     alert_id = alert if isinstance(alert, str) else alert["id"]

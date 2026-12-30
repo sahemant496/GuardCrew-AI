@@ -16,8 +16,10 @@ try {
   const page = await browser.newPage({viewport:{width:1440,height:900}})
   page.setDefaultTimeout(10000)
   const errors = [], posts = []
+  const histories = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
+    if(request.url().endsWith('/history'))histories.push(request.url())
     if(request.method()==='POST')posts.push(request.postDataJSON())
   })
   const dialog = page.getByRole('dialog').or(page.getByRole('region',{name:'Identity investigation'}))
@@ -43,6 +45,7 @@ try {
   await rows.nth(1).locator('.identity button').click()
   await dialog.getByText(/Read-only preview/).waitFor()
   assert.equal(await dialog.locator('.score strong').innerText(),String(data.alerts[1].score))
+  assert.deepEqual(histories,[])
   assert.equal((await get('/reports')).length,0)
   await page.getByRole('button',{name:'Login activity trends'}).click()
   await page.getByLabel('Activity period').selectOption('28')
@@ -74,12 +77,27 @@ try {
     assert.equal(report.analyst_brief.source,'offline')
     await dialog.getByText('Offline',{exact:true}).waitFor()
     assert.equal(await dialog.locator('.score strong').innerText(),String(report.score))
+    assert.ok(await dialog.locator('.score .risk.'+report.risk_level).isVisible())
+    const flow=await get('/workflows/'+report.report_id)
+    for(const [i,run] of flow.agents.entries()){
+      const node=page.locator('.nodes button').nth(i)
+      assert.ok((await node.innerText()).includes(run.agent))
+      assert.ok((await node.locator('small').innerText()).toLowerCase().startsWith(run.status))
+      if(alert.alert_id==='evt-00218'){
+        await node.click()
+        assert.equal(await page.locator('.agent-detail p').first().textContent(),run.summary)
+        assert.equal(await page.locator('.agent-detail code').textContent(),run.event_ids.join(', '))
+        await node.click()
+      }
+    }
     assert.equal(await dialog.locator('.finding').count(),report.findings.length)
     assert.ok((await dialog.innerText()).includes(alert.ip_address))
     await dialog.getByText(/Explanations and follow-up/).click()
     assert.ok((await dialog.innerText()).includes(report.analyst_brief.review_points[0].recommended_check))
     await dialog.getByRole('button',{name:'Evidence timeline'}).click()
     assert.equal(await dialog.locator('.timeline li').count(),report.evidence_events.length)
+    const timeline=await dialog.locator('.timeline').innerText()
+    for(const event of report.evidence_events)assert.ok(timeline.includes(event.id))
     await dialog.getByRole('button',{name:'Login history'}).click()
     assert.equal(await dialog.locator('.timeline li').count(),report.history_count)
     if(posts.length===1){
@@ -196,6 +214,36 @@ try {
   await activity.filter({hasText:targetFlow.alert_id}).getByText('Verified',{exact:true}).waitFor()
   assert.deepEqual(errors,[])
   console.log('PASS separate approval, simulation, verification, export and reload')
+
+  // A disposable database trigger removes this one simulated session before verification.
+  const high=JSON.parse(await readFile(new URL('../../cases/suspicious.json',import.meta.url),'utf8'))
+  for(const e of [...high.events,high.login]){
+    if(e.session===high.login.session)e.session='test-lost-session'
+  }
+  const created=await page.request.post(origin+'/api/investigate',{data:high})
+  assert.equal(created.status(),200)
+  const savedHigh=await created.json()
+  assert.equal(savedHigh.score,100)
+  await nav('Reports')
+  await page.locator('.saved-reports tbody tr').first().getByText('Open').click()
+  await dialog.getByText('Review proposal',{exact:true}).click()
+  assert.equal(await dialog.locator('.score strong').innerText(),String(savedHigh.score))
+  assert.ok(await dialog.locator('.score .risk.HIGH').isVisible())
+  await dialog.getByLabel('Operator alias').fill('fixture-reviewer')
+  for(const label of ['Approve','Run simulation','Verify response']){
+    const button=dialog.getByRole('button',{name:label,exact:true})
+    await button.waitFor()
+    assert.ok(await button.isDisabled())
+    await dialog.getByRole('checkbox').check()
+    await button.click()
+  }
+  await dialog.getByRole('alert').filter({hasText:/Unresolved/}).waitFor()
+  const failed=await get('/workflows/'+savedHigh.report_id)
+  assert.equal(failed.state,'failed')
+  assert.ok((await dialog.locator('.response-box').innerText()).includes(failed.transitions.at(-1).result))
+  assert.deepEqual(await get('/reports/'+savedHigh.report_id),savedHigh)
+  assert.deepEqual(errors,[])
+  console.log('PASS high-risk case and missing simulated session shown as failed verification')
 } finally {
   await browser?.close()
   await vite.close()

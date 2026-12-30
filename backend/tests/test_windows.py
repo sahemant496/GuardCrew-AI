@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import httpx
 
+import identity_agent
 from backend import import_windows
 from backend.main import app
 from backend.services.report_store import ReportStore
@@ -90,6 +91,13 @@ class WindowsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(detail, message)
             self.assertEqual(len(calls), 1)
             self.assertFalse(self.path.exists())
+
+    def test_default_cli_uses_latest_fictional_success(self):
+        import_windows.save([row(1), row(2)], self.path)
+        with patch.object(sys, "argv", ["identity_agent.py"]), patch("sys.stdout", new_callable=io.StringIO) as output:
+            identity_agent.main()
+        self.assertIn("win-2-", output.getvalue())
+        self.assertNotIn("win-1-", output.getvalue())
 
     async def test_new_profile_and_injection(self):
         """A new profile presents no examples and rejects arbitrary case injection."""

@@ -1,7 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { loginBuckets, searchAlerts, alertName, matchingHistory, orderAlerts, auditSnapshot } from '../src/data.js'
+import { loginBuckets, searchAlerts, alertName, matchingHistory, orderAlerts, auditSnapshot, previewAlert } from '../src/data.js'
+
+test('previews use one backend snapshot and reject stale or unrelated evidence', async () => {
+  const alert={alert_id:'a',user:'u',score:0,risk_level:'LOW',priority:'INSUFFICIENT_HISTORY',
+    history_status:'INSUFFICIENT_HISTORY',country:'GB',rules:[]}
+  assert.equal(alertName(alert),'Partial evidence')
+  const payload={report:{...alert,evidence:{failure_ids:['f']},findings:[]},
+    workflow:{alert_id:'a',user:'u'},evidence_events:[{id:'a',user:'u'},{id:'f',user:'u'}]}
+  const result=await previewAlert(alert,async path=>{
+    assert.equal(path,'/workflows/preview/a')
+    return payload
+  })
+  assert.deepEqual(result.report.evidence_events,payload.evidence_events)
+  await assert.rejects(previewAlert({...alert,score:25},async()=>payload),/Refresh/)
+  for(const event of [{id:'a',user:'u'},{id:'f',user:'other'},{id:'extra',user:'u'}]){
+    await assert.rejects(previewAlert(alert,async()=>({...payload,
+      evidence_events:[payload.evidence_events[0],event]})),/Refresh/)
+  }
+})
 
 test('risk order breaks ties by time and leaves the original list untouched', () => {
   const alerts=[{score:0,time:'2026-12-01T01:00:00Z'},{score:25,time:'2026-11-30T00:00:00Z'},

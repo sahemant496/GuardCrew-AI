@@ -42,6 +42,11 @@ def run_browser_check() -> None:
                     raise RuntimeError("Temporary API did not start")
                 sleep(0.05)
             print(f"Uvicorn thread to ready (modules already loaded): {monotonic()-started:.3f}s")
+            # Fault injection for one explicitly named fictional session only.
+            with main.store.connection() as db:
+                db.execute("""CREATE TRIGGER lose_test_session AFTER INSERT ON simulated_sessions
+                              WHEN NEW.session = 'test-lost-session'
+                              BEGIN DELETE FROM simulated_sessions WHERE report_id = NEW.report_id; END""")
             subprocess.run(["node", "checks/dashboard.mjs", str(port)], cwd=frontend,
                            check=True, timeout=150)
             # Use a different private database for the Windows dashboard contract.

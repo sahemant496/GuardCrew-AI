@@ -151,8 +151,9 @@ function App() {
       // Only an explicit investigation creates a report. Reopening a report is read-only.
       const report=kind==='alert'?await api('/investigate',{alert_id:row.alert_id}):await api('/reports/'+row.report_id)
       if(kind==='alert')refresh()
-      let history=[], warning=''
-      if(['stream','windows'].includes(report.evidence_source)){
+      let history=report.evidence_events, warning=''
+      // Older reports saved core events without the verified directory fields.
+      if(['stream','windows'].includes(report.evidence_source)&&!history.some(e=>e.username)){
         try{
           const records=await api('/users/'+encodeURIComponent(report.user)+'/history')
           history=matchingHistory(report,records)

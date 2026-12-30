@@ -151,13 +151,13 @@ def investigate_login(
     if windows and not isinstance(case, AlertReference):
         raise HTTPException(422, "Select an alert_id from the Windows import.")
     source = "windows" if windows else "case" if isinstance(case, Case) else "stream"
-    if isinstance(case, AlertReference):
-        case = local_case(case.alert_id)
-    elif isinstance(case, LoginAlert):
-        case = local_case(case.login)
-    run = master_agent.investigate(case, stream=source != "case")
+    events = None
+    if not isinstance(case, Case):
+        events, _ = event_store.snapshot()
+        case = local_case(case.alert_id if isinstance(case, AlertReference) else case.login, events)
+    run = master_agent.investigate(case, stream=events is not None, events=events)
     brief = build_brief(run.report, offline_only=windows)
-    saved = store.save(case, run.report, brief, evidence_source=source, workflow=run.workflow)
+    saved = store.save(run, brief, evidence_source=source)
     response.headers["Location"] = f"/reports/{saved.report_id}"
     return saved
 
@@ -169,10 +169,10 @@ def investigate_saved_login(alert_id: str) -> Report:
     return analyze_case(local_case(alert_id))
 
 
-def local_case(alert: str | Login) -> Case:
+def local_case(alert: str | Login, events: list[dict] | None = None) -> Case:
     """Distinguish absent events from alerts that cannot be investigated."""
     try:
-        return resolve_alert(alert)
+        return resolve_alert(alert, events)
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:
@@ -182,7 +182,8 @@ def local_case(alert: str | Login) -> Case:
 @app.get("/workflows/preview/{alert_id}", tags=["Workflows"])
 def preview_workflow(alert_id: str) -> Preview:
     """Run the local agents without creating a report or an actionable request."""
-    return master_agent.investigate(local_case(alert_id), stream=True)
+    events, _ = event_store.snapshot()
+    return master_agent.investigate(local_case(alert_id, events), stream=True, events=events)
 
 
 @app.get("/workflows", tags=["Workflows"])

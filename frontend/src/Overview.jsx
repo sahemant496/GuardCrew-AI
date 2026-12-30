@@ -129,7 +129,7 @@ export function AlertsTable({alerts,open,all=false,initial='ALL',query='',setQue
           <span>{a.username}{a.investigated&&<CheckCheck className="green" size={14} aria-label="Reviewed"/>}</span>
           <small>{a.country==null?stamp(a.time)+' UTC · ':''}{alertName(a)}</small></button></td>
         {all&&<><td className="city">{a.country?[a.city,a.country].join(', '):a.activity_label}</td><td className="time">{stamp(a.time)}</td></>}
-        <td className="severity"><Risk value={a.risk_level}/>{a.country===null&&<small>Partial</small>}</td>
+        <td className="severity"><Risk value={a.risk_level}/>{a.history_status==='INSUFFICIENT_HISTORY'&&<small>Partial</small>}</td>
         <td className="points"><code className={a.risk_level}>{a.score}</code></td>
         <td className="action"><button className="investigate" onClick={()=>open(a)} disabled={view?.busy&&view.id===a.alert_id&&!view.automatic}
           aria-label={'Investigate '+a.username} title={a.investigated?'Save another investigation':'Investigate and save report'}>
@@ -182,7 +182,7 @@ export default function Overview({data,open,go,view,inspector}){
       {windows?<Metric label="Successful Sign-ins" value={data.successes} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Imported"/>:
       <Metric label="Total Alerts" value={alerts.length} tone="total" Icon={Shield} action={()=>show('ALL')} hint="Simulation"/>}
       {windows?<Metric label="Failed Sign-ins" value={data.failures} tone="red" Icon={TriangleAlert} action={()=>go('identity')} hint="Imported"/>:
-      <Metric label="High-Risk Alerts" value={high} tone="red" Icon={TriangleAlert} action={()=>show('HIGH')} hint="60+ points"/>}
+      <Metric label="High-Risk Alerts" value={high} tone="red" Icon={TriangleAlert} action={()=>show('HIGH')} hint="High severity"/>}
       <Metric label="Completed Investigations" value={data.completed} tone="green" Icon={ShieldCheck} action={()=>go('reports')} hint="Saved reports"/>
       <Metric label="Pending Reviews" value={pending} tone="amber" Icon={ClipboardList} action={()=>go('investigations')} hint={'Of '+alerts.length+' alerts'}/>
     </section>

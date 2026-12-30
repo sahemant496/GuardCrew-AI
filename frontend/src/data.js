@@ -16,7 +16,8 @@ export const ruleNames = {
   new_country: 'Unfamiliar country', new_device: 'Unrecognized device',
   recent_failures: 'Multiple failed logins', mfa_method_added: 'MFA method added',
 }
-export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') || (alert.country===null?'Partial evidence':'Routine login')
+export const alertName = alert => alert.rules.map(rule => ruleNames[rule] || rule).join(' · ') ||
+  (alert.history_status==='INSUFFICIENT_HISTORY'?'Partial evidence':'Routine login')
 export const title = value => value.toLowerCase().replaceAll('_', ' ').replace(/^./, s => s.toUpperCase())
 
 // Only attach directory details when the saved event still matches the simulation.
@@ -73,16 +74,16 @@ export function loginBuckets(activity, days) {
   return buckets
 }
 
-// Tie a preview to the engine's exact evidence list. Never fetch unrelated accounts.
-export async function previewAlert(alert) {
-  const {report,workflow} = await api('/workflows/preview/'+encodeURIComponent(alert.alert_id))
-  const records = await api('/users/'+encodeURIComponent(report.user)+'/history')
+// The preview contains the same evidence snapshot the agents inspected.
+export async function previewAlert(alert,read=api) {
+  const {report,workflow,evidence_events:history} = await read('/workflows/preview/'+encodeURIComponent(alert.alert_id))
   const ids = new Set([report.alert_id,...Object.values(report.evidence).flat()])
-  const history = records.filter(event=>ids.has(event.id)&&event.user===report.user)
-  const login = history.find(event=>event.id===report.alert_id)
-  if(history.length!==ids.size || !login || login.session!==report.session ||
-      login.device!==report.device || login.country!==report.country ||
-      Date.parse(login.time)!==Date.parse(report.time)) {
+  if(!Array.isArray(history) || history.length!==ids.size ||
+      !history.every(event=>event.user===report.user&&ids.delete(event.id)) ||
+      workflow.alert_id!==report.alert_id || workflow.user!==report.user ||
+      ['alert_id','user','time','country','device','score','priority','history_status','risk_level']
+        .some(key=>alert[key]!==report[key]) ||
+      JSON.stringify(alert.rules)!==JSON.stringify(report.findings.map(item=>item.rule))) {
     throw new Error('The data changed. Refresh to reload the alert evidence.')
   }
   return {report:{...report,evidence_events:history},history,workflow}

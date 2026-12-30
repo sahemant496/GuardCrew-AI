@@ -40,7 +40,6 @@ def main() -> None:
                 return
             names = [alerts[0].alert_id]
             reports = [investigate_alert(names[0])]
-            reports = [investigate(load_case(path)) for path in paths]
     except (OSError, ValueError, LookupError, TypeError, AttributeError) as error:
         parser.error(f"Check your case or alert ID. {error}")
     if args.json:
