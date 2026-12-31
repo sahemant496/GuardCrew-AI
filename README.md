@@ -28,7 +28,7 @@ Double-click **Start GuardCrew.cmd** in the project folder. It starts missing se
 
 ### Start at Windows sign-in
 
-On this PC the **GuardCrew AI** shortcut in your Windows Startup folder launches the same command minimized with `--no-browser`. After you sign in, open the dashboard link or double-click the launcher. The server reads your last snapshot. To refresh the underlying events, use step 3 separately.
+Automatic startup is optional. For manual startup, double-click **Start GuardCrew.cmd** after signing in. The server reads your last snapshot. To refresh the underlying events, use step 3 separately.
 
 To inspect or disable automatic startup, press **Win+R**, enter `shell:startup` and move the **GuardCrew AI** shortcut out of that folder. To enable it on another installation, place a shortcut to **Start GuardCrew.cmd** there, set **Start in** to the project folder, append ` --no-browser` after the quoted target and choose **Run → Minimized**. See [Microsoft's Startup folder guide](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows). Update the shortcut if you move the project.
 
